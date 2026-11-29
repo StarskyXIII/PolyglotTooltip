@@ -1,7 +1,6 @@
 package com.starskyxiii.polyglottooltip;
 //~ minecraft_116_packages
 
-import com.starskyxiii.polyglottooltip.integration.jei.JeiSearchRefreshBridge;
 import com.starskyxiii.polyglottooltip.integration.jei.OptionalEmiSearchRefresh;
 import com.starskyxiii.polyglottooltip.integration.storagedrawers.StorageDrawersNameHelper;
 import com.starskyxiii.polyglottooltip.minecraft.MinecraftLanguageAdapter;
@@ -75,10 +74,7 @@ public final class FabricPolyglotTooltipClient implements ClientModInitializer {
             return;
         }
         configModified = modified;
-        if (loadResult.changed()) {
-            MinecraftLanguageAdapter.getInstance().reloadImmediate();
-            JeiSearchRefreshBridge.rebuildSearchIndex();
-        }
+        MinecraftLanguageAdapter.getInstance().configChanged(loadResult.impact());
     }
 
     private static long lastModified(Path path) {

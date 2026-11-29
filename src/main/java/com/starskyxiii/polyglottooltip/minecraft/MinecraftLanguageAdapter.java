@@ -4,6 +4,10 @@ package com.starskyxiii.polyglottooltip.minecraft;
 import com.starskyxiii.polyglottooltip.LanguageCache;
 import com.starskyxiii.polyglottooltip.PolyglotTooltip;
 import com.starskyxiii.polyglottooltip.core.LanguageCodePolicy;
+import com.starskyxiii.polyglottooltip.core.ReloadImpact;
+import com.starskyxiii.polyglottooltip.core.ReloadRequests;
+import com.starskyxiii.polyglottooltip.integration.jei.JeiSearchRefreshBridge;
+import com.starskyxiii.polyglottooltip.search.ChineseScriptSearchMatcher;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.language.ClientLanguage;
 //? if <=1.16.5 {
@@ -38,6 +42,9 @@ import java.util.Properties;
 *///?}
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Supplier;
@@ -51,6 +58,15 @@ public final class MinecraftLanguageAdapter implements PreparableReloadListener
 
     private final List<Runnable> dependentCacheInvalidators = new ArrayList<>();
     private Supplier<? extends List<? extends String>> configuredLanguages = Collections::emptyList;
+
+    private final ReloadRequests requests = new ReloadRequests();
+    private final ScheduledExecutorService debounce = Executors.newSingleThreadScheduledExecutor(task -> {
+        Thread thread = new Thread(task, "Polyglot search refresh");
+        thread.setDaemon(true);
+        return thread;
+    });
+    private long searchRevision;
+    private boolean configReloadPending;
 
     private MinecraftLanguageAdapter() {
     }
@@ -78,8 +94,7 @@ public final class MinecraftLanguageAdapter implements PreparableReloadListener
         dependentCacheInvalidators.add(Objects.requireNonNull(invalidator));
     }
 
-    private LoadedLanguages loadLanguages(ResourceManager resourceManager) {
-        List<String> requestedLanguages = new ArrayList<>(configuredLanguages.get());
+    private LoadedLanguages loadLanguages(ResourceManager resourceManager, List<String> requestedLanguages) {
         List<ClientLanguage> result = new ArrayList<>();
         List<Map<String, String>> legacyEntries = new ArrayList<>();
         for (String languageCode : requestedLanguages) {
@@ -199,13 +214,18 @@ public final class MinecraftLanguageAdapter implements PreparableReloadListener
     }
     *///?}
 
-    private void applyLanguages(ResourceManager resourceManager, LoadedLanguages languages) {
+    private void applyLanguages(LoadedLanguages languages) {
         if (!languages.requestedLanguages().equals(configuredLanguages.get())) {
-            languages = loadLanguages(resourceManager);
+            // The config event owns the next request. Leave the current snapshot in place.
+            return;
         }
         LanguageCache.getInstance().replaceLanguages(
                 languages.secondary(), languages.english(), languages.legacyEntries());
         invalidateDependentCaches();
+        if (configReloadPending) {
+            configReloadPending = false;
+            scheduleSearchRefresh();
+        }
     }
 
     public void invalidateDependentCaches() {
@@ -221,10 +241,6 @@ public final class MinecraftLanguageAdapter implements PreparableReloadListener
                                           PreparationBarrier preparationBarrier,
                                           Executor applyExecutor) {
         ResourceManager resourceManager = currentReload.resourceManager();
-        return CompletableFuture
-                .supplyAsync(() -> loadLanguages(resourceManager), preparationExecutor)
-                .thenCompose(preparationBarrier::wait)
-                .thenAcceptAsync(languages -> applyLanguages(resourceManager, languages), applyExecutor);
     *///?} else {
     public CompletableFuture<Void> reload(PreparationBarrier preparationBarrier,
                                           ResourceManager resourceManager,
@@ -232,20 +248,52 @@ public final class MinecraftLanguageAdapter implements PreparableReloadListener
                                           ProfilerFiller applyProfiler,
                                           Executor preparationExecutor,
                                           Executor applyExecutor) {
-        return CompletableFuture
-                .supplyAsync(() -> loadLanguages(resourceManager), preparationExecutor)
-                .thenCompose(preparationBarrier::wait)
-                .thenAcceptAsync(languages -> applyLanguages(resourceManager, languages), applyExecutor);
     //?}
+        long request = requests.begin();
+        return CompletableFuture
+                .supplyAsync(() -> loadLanguages(resourceManager, new ArrayList<>(configuredLanguages.get())), preparationExecutor)
+                .thenCompose(preparationBarrier::wait)
+                .thenAcceptAsync(languages -> requests.apply(request, () -> applyLanguages(languages)), applyExecutor);
     }
 
-    public void reloadImmediate() {
-        Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft == null) {
-            return;
+    public void configChanged(ReloadImpact impact) {
+        if (impact == ReloadImpact.FULL_LANGUAGE_RELOAD) {
+            reloadAsync(Minecraft.getInstance().getResourceManager());
+        } else if (impact == ReloadImpact.SEARCH_ONLY) {
+            ChineseScriptSearchMatcher.clearCaches();
+            //? !fabric {
+            com.starskyxiii.polyglottooltip.integration.SearchScreenRefresh.invalidate();
+            //?}
+            if (!configReloadPending) {
+                scheduleSearchRefresh();
+            }
         }
-        ResourceManager resourceManager = minecraft.getResourceManager();
-        applyLanguages(resourceManager, loadLanguages(resourceManager));
+    }
+
+    private void reloadAsync(ResourceManager manager) {
+        configReloadPending = true;
+        ++searchRevision;
+        long request = requests.begin();
+        List<String> languages = new ArrayList<>(configuredLanguages.get());
+        Minecraft client = Minecraft.getInstance();
+        CompletableFuture.supplyAsync(() -> loadLanguages(manager, languages))
+                .thenAcceptAsync(loaded -> requests.apply(request, () -> applyLanguages(loaded)), client)
+                .exceptionally(error -> {
+                    client.execute(() -> requests.apply(request, () -> {
+                        configReloadPending = false;
+                        PolyglotTooltip.LOGGER.error("Could not reload secondary languages", error);
+                    }));
+                    return null;
+                });
+    }
+
+    private void scheduleSearchRefresh() {
+        long revision = ++searchRevision;
+        debounce.schedule(() -> Minecraft.getInstance().execute(() -> {
+            if (revision == searchRevision) {
+                JeiSearchRefreshBridge.rebuildSearchIndex();
+            }
+        }), 150, TimeUnit.MILLISECONDS);
     }
 
     private static final class LoadedLanguages {

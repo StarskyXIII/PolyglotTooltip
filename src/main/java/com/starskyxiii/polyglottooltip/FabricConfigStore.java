@@ -1,5 +1,7 @@
 package com.starskyxiii.polyglottooltip;
 
+import com.starskyxiii.polyglottooltip.core.ReloadImpact;
+
 import java.io.IOException;
 import java.io.Reader;
 import java.io.Writer;
@@ -11,8 +13,8 @@ import java.util.List;
 import java.util.Properties;
 
 final class FabricConfigStore {
-    record LoadResult(boolean successful, boolean changed) {
-        private static final LoadResult FAILED = new LoadResult(false, false);
+    record LoadResult(boolean successful, ReloadImpact impact) {
+        private static final LoadResult FAILED = new LoadResult(false, ReloadImpact.NONE);
     }
 
     private static final String DISPLAY_LANGUAGE = "displayLanguage";
@@ -48,11 +50,7 @@ final class FabricConfigStore {
             return LoadResult.FAILED;
         }
 
-        boolean changed = !Config.DISPLAY_LANGUAGE.get().equals(languages)
-                || Config.ALWAYS_SHOW.get() != alwaysShow
-                || Config.ENABLE_CHINESE_SCRIPT_MATCHING.get() != scriptMatching
-                || !Config.TOOLTIP_SECONDARY_NAME_FORMAT.get().equals(tooltipFormat)
-                || !Config.JADE_SECONDARY_NAME_FORMAT.get().equals(jadeFormat);
+        ConfigSnapshot before = new ConfigSnapshot();
 
         Config.DISPLAY_LANGUAGE.set(languages);
         Config.ALWAYS_SHOW.set(alwaysShow);
@@ -62,7 +60,7 @@ final class FabricConfigStore {
 
         lastFailedPath = null;
         lastFailure = null;
-        return new LoadResult(true, changed);
+        return new LoadResult(true, before.diff(new ConfigSnapshot()));
     }
 
     static synchronized boolean save(Path path) {

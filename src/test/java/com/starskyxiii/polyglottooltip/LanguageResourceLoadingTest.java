@@ -42,20 +42,9 @@ class LanguageResourceLoadingTest {
         LanguageCache cache = LanguageCache.getInstance();
         adapter.configureLanguages(configured::get);
         try {
-            CompletableFuture<Void> reload = adapter.reload(
-                    //? if <=1.16.5 {
-                    /*new net.minecraft.resources.IFutureReloadListener.IStage() {
-                    *///?} else {
-                    new net.minecraft.server.packs.resources.PreparableReloadListener.PreparationBarrier() {
-                    //?}
-                        @Override
-                        public <T> CompletableFuture<T> wait(T prepared) {
-                            return release.thenApply(ignored -> prepared);
-                        }
-                    }, resources, null, null, Runnable::run, Runnable::run);
+            CompletableFuture<Void> reload = reloadAfter(adapter, resources, release);
             configured.set(Collections.singletonList("zh_tw"));
-            cache.replaceLanguages(Collections.singletonList(
-                    MinecraftLanguageAdapter.loadLanguage(resources, "zh_tw")));
+            reloadAfter(adapter, resources, CompletableFuture.completedFuture(null)).join();
             assertEquals(Collections.singletonList("Secondary"), cache.resolveComponentsForAll(
                     ComponentFactory.translatable("contract.shared")));
             release.complete(null);
@@ -67,6 +56,21 @@ class LanguageResourceLoadingTest {
             adapter.configureLanguages(Collections::emptyList);
             cache.replaceLanguages(Collections.emptyList());
         }
+    }
+
+    private static CompletableFuture<Void> reloadAfter(MinecraftLanguageAdapter adapter, ResourceManager resources,
+                                                       CompletableFuture<Void> release) {
+        return adapter.reload(
+                //? if <=1.16.5 {
+                /*new net.minecraft.resources.IFutureReloadListener.IStage() {
+                *///?} else {
+                new net.minecraft.server.packs.resources.PreparableReloadListener.PreparationBarrier() {
+                //?}
+                    @Override
+                    public <T> CompletableFuture<T> wait(T prepared) {
+                        return release.thenApply(ignored -> prepared);
+                    }
+                }, resources, null, null, Runnable::run, Runnable::run);
     }
     //?}
 

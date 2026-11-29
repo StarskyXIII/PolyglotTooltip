@@ -3,7 +3,7 @@ package com.starskyxiii.polyglottooltip;
 
 import com.starskyxiii.polyglottooltip.integration.arsnouveau.ArsNouveauNameHelper;
 import com.starskyxiii.polyglottooltip.integration.industrialforegoing.IndustrialForegoingNameHelper;
-import com.starskyxiii.polyglottooltip.integration.jei.JeiSearchRefreshBridge;
+import com.starskyxiii.polyglottooltip.core.ReloadImpact;
 //? if >1.16.5 {
 import com.starskyxiii.polyglottooltip.integration.jei.OptionalEmiSearchRefresh;
 //?}
@@ -114,19 +114,25 @@ public class PolyglotTooltipClient {
         }
     }
 
+    @SubscribeEvent
     //? if <=1.16.5 {
-    /*@SubscribeEvent
-    public static void onConfigLoading(net.neoforged.fml.config.ModConfig.Loading event) {
+    /*public static void onConfigLoading(net.neoforged.fml.config.ModConfig.Loading event) {
+    *///?} else {
+    public static void onConfigLoading(ModConfigEvent.Loading event) {
+    //?}
         if (event.getConfig().getSpec() == Config.SPEC) {
             refreshLanguageState();
         }
     }
-    *///?}
+
+    private static ConfigSnapshot previous;
 
     private static void refreshLanguageState() {
+        ConfigSnapshot next = new ConfigSnapshot();
         Minecraft.getInstance().execute(() -> {
-            LanguageCache.getInstance().reloadImmediate();
-            JeiSearchRefreshBridge.rebuildSearchIndex();
+            ReloadImpact impact = previous == null ? ReloadImpact.FULL_LANGUAGE_RELOAD : previous.diff(next);
+            previous = next;
+            MinecraftLanguageAdapter.getInstance().configChanged(impact);
         });
     }
 }

@@ -1,5 +1,6 @@
 package com.starskyxiii.polyglottooltip;
 
+import com.starskyxiii.polyglottooltip.core.ReloadImpact;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -63,13 +64,13 @@ class FabricConfigStoreTest {
         FabricConfigStore.LoadResult loaded = Config.load(path);
 
         assertTrue(loaded.successful());
-        assertTrue(loaded.changed());
+        assertEquals(ReloadImpact.FULL_LANGUAGE_RELOAD, loaded.impact());
         assertEquals(List.of("ja_jp", "en_us"), Config.DISPLAY_LANGUAGE.get());
         assertTrue(Config.ALWAYS_SHOW.get());
         assertFalse(Config.ENABLE_CHINESE_SCRIPT_MATCHING.get());
         assertEquals("&e&l", Config.TOOLTIP_SECONDARY_NAME_FORMAT.get());
         assertEquals("", Config.JADE_SECONDARY_NAME_FORMAT.get());
-        assertFalse(Config.load(path).changed());
+        assertEquals(ReloadImpact.NONE, Config.load(path).impact());
 
         Config.DISPLAY_LANGUAGE.set(List.of());
         Config.save(path);
@@ -123,7 +124,7 @@ class FabricConfigStoreTest {
         FabricConfigStore.LoadResult retried = Config.load(path);
 
         assertTrue(retried.successful());
-        assertTrue(retried.changed());
+        assertEquals(ReloadImpact.FULL_LANGUAGE_RELOAD, retried.impact());
         assertEquals(List.of("zh_cn", "en_us"), Config.DISPLAY_LANGUAGE.get());
         assertFalse(Config.ALWAYS_SHOW.get());
         assertFalse(Config.ENABLE_CHINESE_SCRIPT_MATCHING.get());

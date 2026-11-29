@@ -5,7 +5,6 @@ import com.starskyxiii.polyglottooltip.minecraft.ComponentLanguageResolver;
 import com.starskyxiii.polyglottooltip.minecraft.ItemStackNameAdapter;
 import com.starskyxiii.polyglottooltip.minecraft.ItemNameDecorator;
 import com.starskyxiii.polyglottooltip.minecraft.ItemStackSnapshotKey;
-import com.starskyxiii.polyglottooltip.minecraft.MinecraftLanguageAdapter;
 import com.starskyxiii.polyglottooltip.minecraft.SpecialItemNameResolver;
 import net.minecraft.client.resources.language.ClientLanguage;
 import net.minecraft.network.chat.Component;
@@ -33,8 +32,6 @@ public final class LanguageCache {
     private static final List<ItemNameDecorator> NAME_DECORATORS = new ArrayList<>();
 
     private final ItemStackNameAdapter itemStackNames = new ItemStackNameAdapter();
-    private final Map<ItemStackSnapshotKey, List<String>> displayNameCache = new ConcurrentHashMap<>();
-    private final Map<ItemStackSnapshotKey, List<String>> searchNameCache = new ConcurrentHashMap<>();
     private volatile LanguageSnapshot languageSnapshot = new LanguageSnapshot(Collections.emptyList(), null);
 
     private LanguageCache() {
@@ -71,20 +68,20 @@ public final class LanguageCache {
             entries.add(new LanguageEntry(languages.get(index), legacyEntries));
         }
         languageSnapshot = new LanguageSnapshot(Collections.unmodifiableList(entries), englishLanguage);
-        displayNameCache.clear();
-        searchNameCache.clear();
     }
 
     public List<String> resolveDisplayNamesForAll(ItemStack stack) {
-        return displayNameCache.computeIfAbsent(
+        LanguageSnapshot snapshot = languageSnapshot;
+        return snapshot.displayNameCache.computeIfAbsent(
                 ItemStackSnapshotKey.from(stack),
-                key -> resolveDisplayNamesUncached(stack));
+                key -> resolveDisplayNamesUncached(stack, snapshot));
     }
 
     public List<String> resolveSearchNamesForAll(ItemStack stack) {
-        return searchNameCache.computeIfAbsent(
+        LanguageSnapshot snapshot = languageSnapshot;
+        return snapshot.searchNameCache.computeIfAbsent(
                 ItemStackSnapshotKey.from(stack),
-                key -> resolveSearchNamesUncached(stack));
+                key -> resolveSearchNamesUncached(stack, snapshot));
     }
 
     public String resolveCurrentDisplayName(ItemStack stack) {
@@ -92,8 +89,11 @@ public final class LanguageCache {
     }
 
     public List<String> resolveComponentsForAll(Component component) {
+        return resolveComponents(component, languageSnapshot);
+    }
+
+    private List<String> resolveComponents(Component component, LanguageSnapshot snapshot) {
         LinkedHashSet<String> results = new LinkedHashSet<>();
-        LanguageSnapshot snapshot = languageSnapshot;
         for (LanguageEntry entry : snapshot.entries()) {
             ComponentLanguageResolver.resolve(component, entry.language()).ifPresent(results::add);
         }
@@ -111,25 +111,20 @@ public final class LanguageCache {
         return english == null ? Optional.empty() : ComponentLanguageResolver.resolve(component, english);
     }
 
-    public void reloadImmediate() {
-        MinecraftLanguageAdapter.getInstance().reloadImmediate();
-    }
-
-    private List<String> resolveDisplayNamesUncached(ItemStack stack) {
-        return resolveDisplayNamesUncached(stack, (name, resolve) -> name);
+    private List<String> resolveDisplayNamesUncached(ItemStack stack, LanguageSnapshot snapshot) {
+        return resolveDisplayNamesUncached(stack, snapshot, (name, resolve) -> name);
     }
 
     List<String> resolveDisplayNamesWithDetail(ItemStack stack, Component detail, BiFunction<String, String, String> format) {
-        return resolveDisplayNamesUncached(stack, (name, resolve) -> resolve.apply(detail)
+        return resolveDisplayNamesUncached(stack, languageSnapshot, (name, resolve) -> resolve.apply(detail)
                 .filter(value -> !value.trim().isEmpty())
                 .map(value -> format.apply(name, value))
                 .orElse(name));
     }
 
-    private List<String> resolveDisplayNamesUncached(ItemStack stack,
+    private List<String> resolveDisplayNamesUncached(ItemStack stack, LanguageSnapshot snapshot,
             BiFunction<String, Function<Component, Optional<String>>, String> format) {
         LinkedHashSet<String> results = new LinkedHashSet<>();
-        LanguageSnapshot snapshot = languageSnapshot;
         for (LanguageEntry entry : snapshot.entries()) {
             Function<Component, Optional<String>> componentResolver = component -> {
                 Optional<String> resolved = ComponentLanguageResolver.resolve(component, entry.language());
@@ -144,10 +139,10 @@ public final class LanguageCache {
         return Collections.unmodifiableList(new ArrayList<>(results));
     }
 
-    private List<String> resolveSearchNamesUncached(ItemStack stack) {
-        LinkedHashSet<String> results = new LinkedHashSet<>(resolveDisplayNamesUncached(stack));
+    private List<String> resolveSearchNamesUncached(ItemStack stack, LanguageSnapshot snapshot) {
+        LinkedHashSet<String> results = new LinkedHashSet<>(resolveDisplayNamesUncached(stack, snapshot));
         for (Component enchantmentName : itemStackNames.getCraftingEnchantmentNames(stack)) {
-            results.addAll(resolveComponentsForAll(enchantmentName));
+            results.addAll(resolveComponents(enchantmentName, snapshot));
         }
         return Collections.unmodifiableList(new ArrayList<>(results));
     }
@@ -166,6 +161,8 @@ public final class LanguageCache {
     }
 
     private static final class LanguageSnapshot {
+        private final Map<ItemStackSnapshotKey, List<String>> displayNameCache = new ConcurrentHashMap<>();
+        private final Map<ItemStackSnapshotKey, List<String>> searchNameCache = new ConcurrentHashMap<>();
         private final List<LanguageEntry> entries;
         private final ClientLanguage english;
 
