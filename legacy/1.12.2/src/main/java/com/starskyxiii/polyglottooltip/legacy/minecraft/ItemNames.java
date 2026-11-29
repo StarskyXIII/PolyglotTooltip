@@ -67,11 +67,9 @@ public final class ItemNames {
         Views(String primary, List<String> languages, Map<String, String> names, Map<String, List<String>> untranslated,
               String currentLanguage, String source) {
             all = SecondaryNames.of(primary, languages, names, untranslated, true, currentLanguage).withSource(source);
-            String shown = primary == null ? null : SecondaryNames.plain(primary);
-            boolean hasHidden = names.containsKey(currentLanguage)
-                    || all.names().stream().map(SecondaryNames::plain).anyMatch(name -> name.equals(shown));
-            distinct = hasHidden ? SecondaryNames.of(primary, languages, names, untranslated, false, currentLanguage)
-                    .withSource(source) : all;
+            distinct = names.containsKey(currentLanguage)
+                    ? SecondaryNames.of(primary, languages, names, untranslated, false, currentLanguage).withSource(source)
+                    : all;
         }
 
         SecondaryNames display(boolean alwaysShow) {

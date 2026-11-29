@@ -40,27 +40,22 @@ public final class TooltipLines {
     }
 
     public static void insertAfterName(List<String> lines, List<String> names, String prefix) {
-        insertAfterName(lines, names, prefix, Config.settings().alwaysShow());
-    }
-
-    static void insertAfterName(List<String> lines, List<String> names, String prefix, boolean alwaysShow) {
         String shown = lines.isEmpty() ? null : SecondaryNames.plain(lines.get(0));
         int index = Math.min(1, lines.size());
         for (String name : names) {
-            if (alwaysShow || !SecondaryNames.plain(name).equals(shown)) {
+            if (!SecondaryNames.plain(name).equals(shown)) {
                 lines.add(index++, prefix + name);
             }
         }
     }
 
     public static boolean insertAfterLine(List<String> lines, String nameLine, List<String> names, String prefix) {
-        boolean alwaysShow = Config.settings().alwaysShow();
         String shown = SecondaryNames.plain(nameLine);
         for (int index = 0; index < lines.size(); index++) {
             if (SecondaryNames.plain(lines.get(index)).equals(shown)) {
                 int at = index + 1;
                 for (String name : names) {
-                    if (alwaysShow || !SecondaryNames.plain(name).equals(shown)) {
+                    if (!SecondaryNames.plain(name).equals(shown)) {
                         lines.add(at++, prefix + name);
                     }
                 }

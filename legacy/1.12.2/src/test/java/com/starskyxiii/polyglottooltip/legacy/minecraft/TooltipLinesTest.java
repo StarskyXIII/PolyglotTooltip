@@ -23,12 +23,15 @@ public class TooltipLinesTest {
     public void alwaysShowChangesOutputFromTheSameCachedNames() {
         int generation = SecondaryLanguages.generation();
         ItemNames.Views cached = new ItemNames.Views("Stone", Collections.singletonList("en_us"),
-                Collections.singletonMap("en_us", "Stone"), null, "en_us", "standard");
+                Collections.singletonMap("en_us", "Rock"), null, "en_us", "standard");
         List<String> lines = new ArrayList<>(Collections.singletonList("Stone"));
-        TooltipLines.insertAfterName(lines, cached.display(false).names(), "&7", false);
+        TooltipLines.insertAfterName(lines, cached.display(false).names(), "&7");
         assertEquals(Collections.singletonList("Stone"), lines);
-        TooltipLines.insertAfterName(lines, cached.display(true).names(), "&7", true);
-        assertEquals(Arrays.asList("Stone", "&7Stone"), lines);
+        TooltipLines.insertAfterName(lines, cached.display(true).names(), "&7");
+        assertEquals(Arrays.asList("Stone", "&7Rock"), lines);
+        List<String> renamed = new ArrayList<>(Collections.singletonList("Rock"));
+        TooltipLines.insertAfterName(renamed, cached.display(true).names(), "&7");
+        assertEquals(Collections.singletonList("Rock"), renamed);
         assertEquals(generation, SecondaryLanguages.generation());
     }
 

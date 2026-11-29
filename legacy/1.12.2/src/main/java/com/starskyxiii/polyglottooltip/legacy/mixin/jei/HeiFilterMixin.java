@@ -2,6 +2,7 @@ package com.starskyxiii.polyglottooltip.legacy.mixin.jei;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
@@ -19,7 +20,6 @@ import com.starskyxiii.polyglottooltip.legacy.integration.jei.SearchIndex;
 
 import mezz.jei.gui.ingredients.IIngredientListElement;
 import mezz.jei.search.GeneralizedSuffixTree;
-import mezz.jei.search.ElementSearch;
 import mezz.jei.search.IElementSearch;
 import mezz.jei.search.PrefixInfo;
 import net.minecraft.util.NonNullList;
@@ -31,6 +31,7 @@ public abstract class HeiFilterMixin implements SearchIndex {
 
     @Unique private int polyglot$generation;
     @Unique private IElementSearch polyglot$search;
+    @Unique private HeiSecondaryIndex polyglot$target;
     @Unique private List<Object> polyglot$elements;
     @Unique private int polyglot$indexed;
     @Unique private GeneralizedSuffixTree<Object> polyglot$tokens;
@@ -52,9 +53,6 @@ public abstract class HeiFilterMixin implements SearchIndex {
     @Inject(method = "<init>", at = @At("RETURN"))
     private void polyglot$track(CallbackInfo ci) {
         polyglot$generation = JeiSearch.track(this);
-        if (polyglot$elements == null) {
-            polyglot$elements = new ArrayList<>(elementSearch.getAllIngredients());
-        }
         polyglot$reset(false);
     }
 
@@ -95,7 +93,7 @@ public abstract class HeiFilterMixin implements SearchIndex {
         polyglot$indexed = JeiSearch.indexElements(polyglot$elements, polyglot$indexed, budgetNanos, polyglot$tokens::put);
         if (polyglot$refreshing && polyglot$indexed == polyglot$elements.size()) {
             polyglot$refreshing = false;
-            polyglot$publishTokens();
+            polyglot$target.polyglot$setTokens(polyglot$tokens);
             invalidateCache();
             notifyListenersOfChange();
         }
@@ -105,7 +103,7 @@ public abstract class HeiFilterMixin implements SearchIndex {
     public void polyglot$rebuild() {
         polyglot$generation = JeiSearch.track(this);
         polyglot$reset(true);
-        if (!polyglot$refreshing) {
+        if (polyglot$target != null && !polyglot$refreshing) {
             invalidateCache();
             notifyListenersOfChange();
         }
@@ -115,16 +113,24 @@ public abstract class HeiFilterMixin implements SearchIndex {
     private void polyglot$reset(boolean refresh) {
         polyglot$search = elementSearch;
         polyglot$indexed = 0;
-        polyglot$tokens = elementSearch instanceof ElementSearch ? new GeneralizedSuffixTree<>() : null;
+        polyglot$target = polyglot$findTarget(elementSearch);
+        if (polyglot$elements == null) {
+            polyglot$elements = polyglot$target == null ? new ArrayList<>() : new ArrayList<>(elementSearch.getAllIngredients());
+        }
+        polyglot$tokens = polyglot$target == null ? null : new GeneralizedSuffixTree<>();
         polyglot$refreshing = refresh && polyglot$tokens != null && !polyglot$elements.isEmpty();
         if (polyglot$tokens != null && !polyglot$refreshing) {
-            polyglot$publishTokens();
+            polyglot$target.polyglot$setTokens(polyglot$tokens);
         }
     }
 
     @Unique
-    private void polyglot$publishTokens() {
-        Object noPrefix = ((HeiElementSearchAccessor) elementSearch).polyglot$searchables().get(PrefixInfo.NO_PREFIX);
-        ((HeiSecondaryIndex) noPrefix).polyglot$setTokens(polyglot$tokens);
+    private static HeiSecondaryIndex polyglot$findTarget(IElementSearch search) {
+        if (!(search instanceof HeiElementSearchAccessor)) {
+            return null;
+        }
+        Map<?, ?> searchables = ((HeiElementSearchAccessor) search).polyglot$searchables();
+        Object noPrefix = searchables == null ? null : searchables.get(PrefixInfo.NO_PREFIX);
+        return noPrefix instanceof HeiSecondaryIndex ? (HeiSecondaryIndex) noPrefix : null;
     }
 }

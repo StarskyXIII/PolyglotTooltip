@@ -1,7 +1,5 @@
 package com.starskyxiii.polyglottooltip.legacy.integration.hud;
 
-import com.starskyxiii.polyglottooltip.legacy.Config;
-
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -21,12 +19,10 @@ public final class HudLines {
         }
         Set<String> seen = new HashSet<>();
         if (shown != null) {
-            boolean skipTitle = Config.settings().alwaysShow();
             for (String line : shown) {
-                if (!skipTitle && line != null) {
+                if (line != null) {
                     seen.add(plain(line));
                 }
-                skipTitle = false;
             }
         }
         List<String> lines = new ArrayList<>();
