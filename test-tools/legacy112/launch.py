@@ -62,8 +62,8 @@ def running(pid):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('--prism', type=Path, required=True)
-    parser.add_argument('--java', type=Path, required=True)
+    parser.add_argument('--prism', type=Path)
+    parser.add_argument('--java', type=Path)
     parser.add_argument('--mixinbooter', type=Path)
     parser.add_argument('--cleanroom', type=Path)
     parser.add_argument('--mod', type=Path, action='append', default=[])
@@ -75,41 +75,54 @@ def main():
     parser.add_argument('--product', type=Path)
     parser.add_argument('--bridge-mode', choices=['instrumented', 'passive'], default='instrumented')
     parser.add_argument('--selective-languages', choices=['true', 'false'])
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--reuse', action='store_true', help='Reset mods and config in the selected fixture before launch')
+    mode.add_argument('--clean', action='store_true', help='Remove the selected inactive fixture and exit')
     args = parser.parse_args()
+    if not args.prism and os.environ.get('PT_PRISM_DATA_DIR'):
+        args.prism = Path(os.environ['PT_PRISM_DATA_DIR'])
+    if not args.clean and (not args.prism or not args.java):
+        parser.error('launch requires --java and --prism (or PT_PRISM_DATA_DIR)')
     root = Path(__file__).resolve().parents[2]
     profile = 'cleanroom-0.6.13' if args.cleanroom else 'forge' + args.forge
     if args.name:
         if not re.fullmatch('[a-zA-Z0-9-]{1,64}', args.name):
             raise ValueError('Invalid fixture name')
         profile += '-' + args.name
-    fixture = root / 'legacy/1.12.2/build/fixtures' / (profile + ('-baseline' if args.baseline else ''))
-    fixture.mkdir(parents=True, exist_ok=True)
+    fixtures = Path(os.environ.get('PT_TMP_DIR') or root / 'legacy/1.12.2/build/fixtures').resolve()
+    fixture = fixtures / (profile + ('-baseline' if args.baseline else ''))
+    if fixture.resolve() != fixture:
+        raise RuntimeError('Refusing linked fixture directory')
+    if args.clean and not fixture.exists():
+        return
+    fixtures.mkdir(parents=True, exist_ok=True)
+    lock = fixtures / (fixture.name + '.lock')
+    lock.touch(exist_ok=False)
+    try:
+        prepare_fixture(args, root, fixture, profile)
+    finally:
+        lock.unlink()
+
+
+def prepare_fixture(args, root, fixture, profile):
+    fixture.mkdir(exist_ok=True)
     ownership = fixture / '.polyglot-fixture'
-    if not ownership.exists() and any(fixture.iterdir()):
+    if not ownership.exists() and (args.clean or any(fixture.iterdir())):
         raise RuntimeError('Refusing existing unowned fixture directory')
     if ownership.exists() and ownership.read_text(encoding='utf-8') != 'legacy112\n':
         raise RuntimeError('Invalid fixture ownership marker')
     record_path = fixture / 'launch.json'
     if record_path.exists() and running(json.loads(record_path.read_text(encoding='utf-8'))['pid']):
         raise RuntimeError('Fixture process is still running')
+    if args.clean:
+        shutil.rmtree(fixture)
+        print(f'Removed {fixture}')
+        return
     with socket.socket() as probe:
         probe.settimeout(0.25)
         if probe.connect_ex(('127.0.0.1', args.port)) == 0:
             raise RuntimeError('Fixture bridge port is occupied')
     ownership.write_text('legacy112\n', encoding='utf-8', newline='\n')
-    for directory in ['mods', 'natives', 'config', 'resourcepacks']:
-        (fixture / directory).mkdir(exist_ok=True)
-    if args.selective_languages is not None:
-        forge_config = fixture / 'config/forge.cfg'
-        if forge_config.exists():
-            content = forge_config.read_text(encoding='utf-8')
-            content, count = re.subn(r'(?m)^(\s*B:selectiveResourceReloadEnabled=)(true|false)\s*$',
-                                     lambda match: match[1] + args.selective_languages, content)
-            if count != 1:
-                raise RuntimeError('Missing or ambiguous selective reload option')
-        else:
-            content = 'client {\n    B:selectiveResourceReloadEnabled=' + args.selective_languages + '\n}\n'
-        forge_config.write_text(content, encoding='utf-8')
     product = args.product or root / 'legacy/1.12.2/build/libs/polyglottooltip-1.12.2-forge-2.0.jar'
     if args.product and args.baseline:
         raise ValueError('A product override cannot be used in the product-free baseline')
@@ -127,6 +140,24 @@ def main():
             for member in archive.namelist():
                 if member.endswith('.jar'):
                     embedded[Path(member).name] = hashlib.sha256(archive.read(member)).hexdigest()
+    if args.reuse:
+        for directory in ['mods', 'config']:
+            target = fixture / directory
+            if target.exists():
+                shutil.rmtree(target)
+    for directory in ['mods', 'natives', 'config', 'resourcepacks']:
+        (fixture / directory).mkdir(exist_ok=True)
+    if args.selective_languages is not None:
+        forge_config = fixture / 'config/forge.cfg'
+        if forge_config.exists():
+            content = forge_config.read_text(encoding='utf-8')
+            content, count = re.subn(r'(?m)^(\s*B:selectiveResourceReloadEnabled=)(true|false)\s*$',
+                                     lambda match: match[1] + args.selective_languages, content)
+            if count != 1:
+                raise RuntimeError('Missing or ambiguous selective reload option')
+        else:
+            content = 'client {\n    B:selectiveResourceReloadEnabled=' + args.selective_languages + '\n}\n'
+        forge_config.write_text(content, encoding='utf-8')
     unexpected = []
     for item in (fixture / 'mods').rglob('*'):
         if item.is_dir():
@@ -138,7 +169,7 @@ def main():
             continue
         unexpected.append(str(relative))
     if unexpected:
-        raise RuntimeError('Unexpected fixture mods; use a distinct --name: ' + ', '.join(sorted(unexpected)))
+        raise RuntimeError('Unexpected fixture mods; use --reuse or a distinct --name: ' + ', '.join(sorted(unexpected)))
     for artifact in artifacts:
         shutil.copy2(artifact, fixture / 'mods' / artifact.name)
     options = fixture / 'options.txt'

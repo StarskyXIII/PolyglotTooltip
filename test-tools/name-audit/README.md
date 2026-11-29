@@ -30,13 +30,15 @@ If you already have `local.json`, keep it and update its values instead. Edit th
 
 | Setting | What to enter |
 | --- | --- |
-| `prismExecutable` | Path to `prismlauncher.exe`. |
+| `prismExecutable` | Path to the Prism executable. Agents on this Windows machine use the local `prism-agent-launch.exe` helper. |
 | `prismData` | Prism's data directory, which contains its `instances` folder. |
 | `javaExecutable` | Path to the JDK 21 `javaw.exe` used to launch the test clients. |
 | `productJar` | Path to the local Polyglot JAR you want to test. The example points to the output of step 3. |
 | `basePort` | First of three consecutive free ports; the default is `25971`. |
 
 Relative paths are resolved from `test-tools/name-audit`. Use forward slashes in JSON paths, as shown in the example. `local.json` is ignored by Git.
+
+Set `PT_PRISM_DATA_DIR` to override `prismData`. For a custom instances folder, set `PT_PRISM_INSTANCES_DIR` to the same folder configured in Prism for that data directory.
 
 The `javaExecutable` setting controls the test clients. Your shell must also use JDK 21 when running Gradle in step 3.
 
@@ -59,8 +61,8 @@ Return to the repository root and build with JDK 21:
 
 ```powershell
 Set-Location ../..
-.\gradlew.bat :1.21.1-neoforge:build
-.\gradlew.bat -p test-tools/name-audit/companion build
+.\gradlew.bat --no-daemon :1.21.1-neoforge:build
+.\gradlew.bat --no-daemon -p test-tools/name-audit/companion build
 ```
 
 The two Gradle commands build the product under test and the separate audit companion, respectively. The companion build also runs its Java tests. The companion is installed only in the dedicated test instances.
@@ -84,7 +86,7 @@ npm run audit
 
 `prepare` checks the configured paths, release JAR hashes, and local build outputs. It does not launch Minecraft. Resolve any reported error before running the audit.
 
-Each audit creates three new, dedicated Prism instances and starts them in order:
+Each audit reuses three dedicated Prism instances named `PT-name-audit-slot-<run>` and starts them in order:
 
 | Run | Game language | Polyglot | Purpose |
 | --- | --- | --- | --- |
@@ -92,7 +94,7 @@ Each audit creates three new, dedicated Prism instances and starts them in order
 | `native-zh` | Simplified Chinese (`zh_cn`) | Absent | Replay the same samples and capture the expected primary titles and native content. |
 | `polyglot-zh` | Simplified Chinese (`zh_cn`) | Installed | Replay the samples with English secondary names and `alwaysShow=false`. |
 
-The runner verifies each client's identity and mod files before collecting evidence. It waits for the current client's JVM to exit and its port to close before starting the next instance. Existing worlds are neither copied nor deleted.
+The runner verifies each client's identity and mod files before collecting evidence. It waits for the current client's JVM to exit and its port to close before starting the next instance. Before each launch it resets mods, config, resource packs, options and `saves/CDB-name-audit` in the owned slot. Keep these slots reserved for the runner. For debugging, `npm run audit -- --timestamped-instances` creates separate instances retained for manual cleanup.
 
 For a run that returns a nonzero exit code when it finds name mismatches or inconclusive results, use this **instead of** `npm run audit`:
 
@@ -104,7 +106,7 @@ Normal and strict modes perform the same checks. Their exit behavior differs.
 
 ## 5. Review the results
 
-The runner prints the output directory: `evidence/<UTC timestamp>/`.
+By default the runner retains the latest 10 timestamped evidence directories including the current run. Override the count with e.g. `npm run audit -- --prune-evidence 3`. The runner prints the output directory: `evidence/<UTC timestamp>/`.
 
 Start with **`report.md`** for the findings and control-case results. Then use **`result.json`** to check whether the run completed correctly, including client shutdown.
 
@@ -146,7 +148,7 @@ The lock prevents overlapping runs from this tool directory. If the runner canno
 1. Read the latest `result.json` and its recovery information. If needed, `.run.lock` identifies the evidence directory.
 2. Identify the dedicated test instance named in the report.
 3. Close that instance if it is still running. Confirm that its JVM has exited and its port is closed.
-4. Remove `.run.lock` only after those checks, then retry.
+4. Remove `.run.lock` only after those checks. Fixed-slot runs also lock `.name-audit-slots.lock` in the configured instances directory across worktrees. Remove that lock only if its contents point to this stopped run, then retry.
 
 Do not close an unidentified game process. Completed test instances remain in Prism for inspection or manual removal; the runner does not delete them automatically.
 

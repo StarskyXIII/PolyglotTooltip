@@ -39,11 +39,13 @@ export async function fetchDependencies() {
 }
 export async function prepare() {
   const config = await json(path.join(root, 'local.json'));
+  config.prismData = process.env.PT_PRISM_DATA_DIR || config.prismData;
   for (const key of ['prismExecutable', 'prismData', 'javaExecutable']) {
     assert(typeof config[key] === 'string' && !/[\r\n"\x00]/.test(config[key]), `Invalid ${key}`);
     config[key] = path.resolve(root, config[key]);
     await fs.access(config[key]);
   }
+  config.instancesDir = path.resolve(root, process.env.PT_PRISM_INSTANCES_DIR || path.join(config.prismData, 'instances'));
   assert(Number.isInteger(config.basePort) && config.basePort >= 1024 && config.basePort <= 65533, 'basePort must be 1024..65533');
   const lock = await json(path.join(root, 'dependencies.json'));
   const artifacts = lock.artifacts.map(a => ({...a, source: path.join(root, '.cache', a.file)}));

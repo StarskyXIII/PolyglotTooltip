@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {spawn, execFileSync} from 'node:child_process';
 import {randomUUID} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
+import {parseArgs} from 'node:util';
 import {root, prepare, writeJson, safeChild} from './setup.mjs';
 import {Bridge} from './bridge.mjs';
 import {poll, alive, occupied, validateIdentity, verifyProfile} from './environment.mjs';
@@ -11,30 +12,53 @@ import {freezeSamples, validateManifest, validateRows, compareRun, normalize, ex
 import {coverage, markdownReport} from '../lib/report.mjs';
 
 export function argumentsFor(args) {
-  assert(args.length === 0 || (args.length === 1 && args[0] === '--strict'), 'Usage: node runner/run.mjs [--strict]');
-  return {strict: args.includes('--strict')};
+  const {values} = parseArgs({args, options: {
+    strict: {type: 'boolean', default: false},
+    'timestamped-instances': {type: 'boolean', default: false},
+    'prune-evidence': {type: 'string', default: '10'}
+  }});
+  const keep = Number(values['prune-evidence']);
+  assert(Number.isSafeInteger(keep) && keep >= 1, '--prune-evidence requires a positive integer');
+  return {strict: values.strict, timestamped: values['timestamped-instances'], keep};
 }
-async function makeProfile(setup, name, index, runId) {
-  const session = randomUUID(), instanceId = `PT-name-audit-${runId}-${name}`;
-  const instances = path.join(setup.config.prismData, 'instances');
+export async function pruneEvidence(parent, current, keep) {
+  const entries = await fs.readdir(parent, {withFileTypes: true});
+  const old = entries.filter(e => e.isDirectory() && e.name !== current &&
+    /^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z$/.test(e.name)).map(e => e.name).sort().reverse();
+  for (const name of old.slice(keep - 1)) await fs.rm(safeChild(parent, name), {recursive: true});
+}
+export async function makeProfile(setup, name, index, slot = 'slot') {
+  const session = randomUUID(), instanceId = `PT-name-audit-${slot}-${name}`;
+  const instances = setup.config.instancesDir;
   const target = safeChild(instances, instanceId);
-  const staging = safeChild(path.join(setup.config.prismData, 'bridge-staging'), instanceId);
-  await fs.mkdir(staging, {recursive: true});
-  const game = path.join(staging, '.minecraft');
+  const marker = path.join(target, '.name-audit-slot');
+  const game = path.join(target, '.minecraft');
+  try {
+    await fs.mkdir(target);
+    await fs.writeFile(marker, instanceId);
+  } catch (error) {
+    if (error.code !== 'EEXIST' || slot !== 'slot') throw error;
+    assert.equal(await fs.readFile(marker, 'utf8'), instanceId, 'Slot ownership mismatch');
+    for (const dir of [target, game, path.join(game, 'saves')]) {
+      const stat = await fs.lstat(dir).catch(error => { if (error.code !== 'ENOENT') throw error; });
+      assert(!stat?.isSymbolicLink(), `Linked slot directory: ${dir}`);
+    }
+    for (const entry of ['mods', 'config', 'options.txt', 'resourcepacks', 'saves/CDB-name-audit'])
+      await fs.rm(safeChild(game, entry), {recursive: true, force: true});
+  }
   for (const folder of ['mods', 'config', 'resourcepacks']) await fs.mkdir(path.join(game, folder), {recursive: true});
   const artifacts = setup.artifacts.filter(a => name === 'polyglot-zh' || a.id !== 'polyglottooltip');
   for (const artifact of artifacts) await fs.copyFile(artifact.source, path.join(game, 'mods', artifact.file));
   const port = setup.config.basePort + index, language = name === 'native-en' ? 'en_us' : 'zh_cn';
-  await writeJson(path.join(staging, 'mmc-pack.json'), {formatVersion: 1, components: [
+  await writeJson(path.join(target, 'mmc-pack.json'), {formatVersion: 1, components: [
     {uid: 'org.lwjgl3', version: '3.3.3', dependencyOnly: true},
     {uid: 'net.minecraft', version: setup.lock.minecraft, important: true},
     {uid: 'net.neoforged', version: setup.lock.neoforge}
   ]});
   const args = `-Dclientdevbridge.enabled=true -Dclientdevbridge.port=${port} -Dclientdevbridge.eval=false -Dnameaudit.enabled=true -Dnameaudit.session=${session}`;
-  await fs.writeFile(path.join(staging, 'instance.cfg'), `[General]\nConfigVersion=1.3\nInstanceType=OneSix\nname=${instanceId}\niconKey=neoforge\nAutomaticJava=false\nOverrideJavaLocation=true\nJavaPath=${setup.config.javaExecutable.replaceAll('\\', '/')}\nOverrideJavaArgs=true\nJvmArgs="${args}"\nOverrideMemory=true\nMinMemAlloc=1024\nMaxMemAlloc=4096\nOverrideWindow=true\nMinecraftWinWidth=1280\nMinecraftWinHeight=720\nLaunchMaximized=false\nShowConsole=false\nCloseAfterLaunch=false\n`);
+  await fs.writeFile(path.join(target, 'instance.cfg'), `[General]\nConfigVersion=1.3\nInstanceType=OneSix\nname=${instanceId}\niconKey=neoforge\nAutomaticJava=false\nOverrideJavaLocation=true\nJavaPath=${setup.config.javaExecutable.replaceAll('\\', '/')}\nOverrideJavaArgs=true\nJvmArgs="${args}"\nOverrideMemory=true\nMinMemAlloc=1024\nMaxMemAlloc=4096\nOverrideWindow=true\nMinecraftWinWidth=1280\nMinecraftWinHeight=720\nLaunchMaximized=false\nShowConsole=false\nCloseAfterLaunch=false\n`);
   await fs.writeFile(path.join(game, 'options.txt'), `lang:${language}\nguiScale:2\nmaxFps:60\nrenderDistance:4\nsimulationDistance:4\npauseOnLostFocus:false\nautoJump:false\nresourcePacks:[]\n`);
   await fs.writeFile(path.join(game, 'config/polyglottooltip-client.toml'), 'displayLanguage = ["en_us"]\nalwaysShow = false\n');
-  await fs.rename(staging, target);
   return {name, session, instanceId, instancePath: target, gameDir: path.join(target, '.minecraft'), port, language, artifacts};
 }
 async function closeProfile(bridge, profile, identity) {
@@ -79,18 +103,26 @@ async function render(bridge, sample, observation, folder) {
   return {id: sample.id, file, route: 'GuiGraphics.renderTooltip(ItemStack) / ClientTextTooltip.renderText', state, titleVerified: true};
 }
 
-export async function run({strict}) {
+export async function run({strict, timestamped = false, keep = 10}) {
   const lockPath = path.join(root, '.run.lock');
   const lock = await fs.open(lockPath, 'wx');
   const runId = new Date().toISOString().replaceAll(/[:.]/g, '-');
   const folder = path.join(root, 'evidence', runId);
   const report = {infrastructure: 'running', compatibility: 'pending', strict, started: new Date().toISOString(), profiles: [], stackCanonicalization, scope: 'Collected creative/search variants and registry defaults; 1.21.1 NeoForge; native tooltip fixture renderer'};
   let preserveLock = false;
+  let slotLock;
   await fs.mkdir(folder, {recursive: true});
   await lock.writeFile(JSON.stringify({runnerPid: process.pid, folder}));
   const save = () => writeJson(path.join(folder, 'result.json'), report);
   try {
+    await pruneEvidence(path.dirname(folder), runId, keep);
     const setup = await prepare();
+    await fs.mkdir(setup.config.instancesDir, {recursive: true});
+    if (!timestamped) {
+      const lockFile = path.join(setup.config.instancesDir, '.name-audit-slots.lock');
+      await fs.writeFile(lockFile, folder, {flag: 'wx'});
+      slotLock = lockFile;
+    }
     report.inputs = setup.artifacts;
     report.revision = execFileSync('git', ['rev-parse', 'HEAD'], {cwd: root, encoding: 'utf8', windowsHide: true}).trim();
     report.workingTree = execFileSync('git', ['status', '--porcelain'], {cwd: root, encoding: 'utf8', windowsHide: true}).trim();
@@ -98,7 +130,7 @@ export async function run({strict}) {
     let samples;
     for (const [index, name] of ['native-en', 'native-zh', 'polyglot-zh'].entries()) {
       assert(!(await occupied(setup.config.basePort + index)), 'Bridge port already in use');
-      const profile = await makeProfile(setup, name, index, runId);
+      const profile = await makeProfile(setup, name, index, timestamped ? runId : 'slot');
       const row = {profile, status: 'starting'}; report.profiles.push(row); await save();
       await verifyProfile(profile);
       const profileFolder = path.join(folder, name); await fs.mkdir(profileFolder);
@@ -145,7 +177,7 @@ export async function run({strict}) {
         } else if (launched) {
           bridge?.close();
           preserveLock = true;
-          row.recovery = 'Close only this named dedicated instance manually, confirm its JVM and port have exited, then remove .run.lock. Identity was not verified; no shutdown was attempted.';
+          row.recovery = `Close only this named dedicated instance manually. Confirm its JVM has exited and its port is closed, then remove .run.lock${slotLock ? ' and this run\'s .name-audit-slots.lock in the instances directory' : ''}. Identity could not be verified, so the runner skipped shutdown.`;
           await save();
         }
       }
@@ -161,6 +193,7 @@ export async function run({strict}) {
     report.finished = new Date().toISOString(); report.lockRetained = preserveLock;
     report.exitCode = exitCode(report, strict);
     await save(); await lock.close();
+    if (slotLock && !preserveLock) await fs.unlink(slotLock);
     if (!preserveLock) await fs.unlink(lockPath);
   }
   console.log(JSON.stringify({folder, infrastructure: report.infrastructure, compatibility: report.compatibility, counts: report.counts, error: report.error, exitCode: report.exitCode, lockRetained: preserveLock}, null, 2));

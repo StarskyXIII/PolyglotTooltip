@@ -16,6 +16,7 @@ out
 # editor / local tooling
 .vscode
 .claude
+/AGENTS.md
 
 # gradle
 build
