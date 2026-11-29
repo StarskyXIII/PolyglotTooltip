@@ -5,6 +5,7 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -40,6 +41,23 @@ public class FluidSecondaryNamesTest {
         assertTrue(FluidSecondaryNames.resolve("fluid.water", "Holy Water", "水", dictionaries()).isEmpty());
         assertTrue(FluidSecondaryNames.resolve(null, "水", "水", dictionaries()).isEmpty());
         assertTrue(FluidSecondaryNames.resolve("fluid.water", null, null, dictionaries()).isEmpty());
+    }
+
+    @Test
+    public void standardFluidNamesTakePrecedenceOverSpecialResolvers() {
+        Map<String, String> names = FluidSecondaryNames.resolve(null, "fluid.water", "Water", dictionaries(),
+                Collections.singletonList((stack, actual) -> { throw new AssertionError("unexpected resolver"); }));
+        assertEquals("Water", names.get("en_us"));
+    }
+
+    @Test
+    public void aMatchedSpecialFluidProvidesNamesFromEachDictionary() {
+        FluidSecondaryNames.Resolver resolver = (stack, actual) -> "Pack Water".equals(actual)
+                ? dictionary -> dictionary.get("fluid.water") : null;
+        assertEquals("水", FluidSecondaryNames.resolve(null, null, "Pack Water", dictionaries(),
+                Collections.singletonList(resolver)).get("ja_jp"));
+        assertTrue(FluidSecondaryNames.resolve(null, null, "Changed", dictionaries(),
+                Collections.singletonList(resolver)).isEmpty());
     }
 
     @Test

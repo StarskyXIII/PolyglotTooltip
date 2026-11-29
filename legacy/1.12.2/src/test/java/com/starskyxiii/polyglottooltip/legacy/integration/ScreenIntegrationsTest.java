@@ -81,6 +81,15 @@ public class ScreenIntegrationsTest {
     }
 
     @Test
+    public void gregTechNameResolutionCanBeTurnedOffWithoutDisablingModularUi() {
+        Integrations integrations = start(modid -> true, id -> !id.equals("gtceu"));
+        assertFalse(integrations.active().contains("gtceu"));
+        assertTrue(integrations.active().contains("modularui"));
+        assertEquals(Collections.singletonList("gtceu (turned off in the config)"), integrations.disabled());
+        assertTrue(warnings.isEmpty());
+    }
+
+    @Test
     public void everyIntegrationHasAConfigLabel() {
         for (String language : Arrays.asList("en_us", "zh_tw")) {
             String lang;

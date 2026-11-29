@@ -59,6 +59,10 @@ dependencies {
     compileOnly('curse.maven:ae2fc-1404390:7403081') { transitive = false }
     compileOnly('curse.maven:controlling-250398:5408385') { transitive = false }
     compileOnly('curse.maven:modularui-624243:7102461') { transitive = false }
+    compileOnly('curse.maven:gregtechceu-557242:5519022') { transitive = false }
+    // Exposed by GTCEu's pipe superclass and material annotations.
+    compileOnly('curse.maven:ctm-267602:2915363') { transitive = false }
+    compileOnly('curse.maven:crafttweaker-239197:6929088') { transitive = false }
     compileOnly('curse.maven:guide-api-228832:2645992') { transitive = false }
     compileOnly sourceSets.heiStubs.output
     heiStubsCompileOnly('curse.maven:jei-238222:3043174') { transitive = false }
