@@ -1,10 +1,8 @@
 package mezz.jei.search;
 
-import mezz.jei.api.search.ISearchIndex;
+import java.util.Set;
 import mezz.jei.gui.ingredients.IIngredientListElement;
 
 public abstract class PrefixedSearchable {
-    public abstract ISearchStorage<IIngredientListElement<?>> getSearchStorage();
-
-    public abstract ISearchIndex<IIngredientListElement<?>> getSearchIndex();
+    public abstract void getSearchResults(String token, Set<IIngredientListElement<?>> results);
 }

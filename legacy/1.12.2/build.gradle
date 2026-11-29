@@ -13,6 +13,8 @@ java.toolchain.languageVersion = JavaLanguageVersion.of(8)
 sourceSets.main.java {
     srcDir '../../src/main/java'
     include 'com/starskyxiii/polyglottooltip/legacy/**'
+    include 'com/starskyxiii/polyglottooltip/core/ReloadImpact.java'
+    include 'com/starskyxiii/polyglottooltip/core/ReloadRequests.java'
     include 'com/starskyxiii/polyglottooltip/core/LanguageCodePolicy.java'
     include 'com/starskyxiii/polyglottooltip/core/SecondaryLanguagePolicy.java'
     include 'com/starskyxiii/polyglottooltip/core/ChineseScriptPolicy.java'

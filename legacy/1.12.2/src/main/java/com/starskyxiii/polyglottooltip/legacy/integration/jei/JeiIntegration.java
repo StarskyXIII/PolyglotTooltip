@@ -47,7 +47,7 @@ public final class JeiIntegration implements Integration {
     }
 
     @Override
-    public void invalidate() {
+    public void invalidateSearch() {
         stale = true;
     }
 

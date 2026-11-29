@@ -31,7 +31,7 @@ public final class LazyAe2Integration implements Integration {
     }
 
     @Override
-    public void invalidate() {
+    public void invalidateSearch() {
         LazyAe2Search.TEXT.clear();
     }
 }

@@ -4,6 +4,7 @@ import static org.junit.Assert.assertEquals;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 
 import org.junit.Test;
@@ -14,6 +15,25 @@ public class SecondaryLanguagesTest {
             sink.accept("item.stone.name", "Stone");
         }
     };
+
+    @Test
+    public void olderLoadFinishingLastCannotPublishOrInvalidate() {
+        int before = SecondaryLanguages.generation();
+        List<Runnable> workers = new ArrayList<>();
+        List<Runnable> client = new ArrayList<>();
+        List<String> callbacks = new ArrayList<>();
+        List<String> languages = Collections.singletonList("en_us");
+        SecondaryLanguages.reloadAsync(languages, () -> (code, sink) -> sink.accept("item.stone.name", "Obsolete"),
+                workers::add, client::add, () -> callbacks.add("older"));
+        SecondaryLanguages.reloadAsync(languages, () -> SOURCE, workers::add, client::add, () -> callbacks.add("newer"));
+        workers.get(1).run();
+        workers.get(0).run();
+        assertEquals(before, SecondaryLanguages.generation());
+        client.forEach(Runnable::run);
+        assertEquals(Collections.singletonList("newer"), callbacks);
+        assertEquals("Stone", SecondaryLanguages.dictionaries().get("en_us").get("item.stone.name"));
+        assertEquals(before + 1, SecondaryLanguages.generation());
+    }
 
     @Test
     public void rebuildIncrementsGeneration() {

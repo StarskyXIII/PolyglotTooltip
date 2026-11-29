@@ -64,7 +64,10 @@ public final class PolyglotCommand extends CommandBase {
 
     private static void reload(ICommandSender sender) {
         Config.reload();
-        SecondaryLanguages.rebuild();
+        SecondaryLanguages.reloadAsync(() -> reportReload(sender));
+    }
+
+    private static void reportReload(ICommandSender sender) {
         List<String> sizes = new ArrayList<>();
         for (Map.Entry<String, SecondaryDictionary> entry : SecondaryLanguages.dictionaries().entrySet()) {
             sizes.add(entry.getKey() + " (" + entry.getValue().size() + ")");

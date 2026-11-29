@@ -19,6 +19,19 @@ public class TooltipLinesTest {
     private static final TooltipLines LINES = new TooltipLines(stack -> SecondaryNames.of("鐵錠",
             Collections.singletonList("en_us"), Collections.singletonMap("en_us", "Iron Ingot"), false, "zh_tw"));
 
+    @Test
+    public void alwaysShowChangesOutputFromTheSameCachedNames() {
+        int generation = SecondaryLanguages.generation();
+        ItemNames.Views cached = new ItemNames.Views("Stone", Collections.singletonList("en_us"),
+                Collections.singletonMap("en_us", "Stone"), null, "en_us", "standard");
+        List<String> lines = new ArrayList<>(Collections.singletonList("Stone"));
+        TooltipLines.insertAfterName(lines, cached.display(false).names(), "&7", false);
+        assertEquals(Collections.singletonList("Stone"), lines);
+        TooltipLines.insertAfterName(lines, cached.display(true).names(), "&7", true);
+        assertEquals(Arrays.asList("Stone", "&7Stone"), lines);
+        assertEquals(generation, SecondaryLanguages.generation());
+    }
+
     private static List<String> tooltip() {
         List<String> lines = new ArrayList<>(Arrays.asList("鐵錠", "Minecraft"));
         LINES.onTooltip(new ItemTooltipEvent(null, null, lines, ITooltipFlag.TooltipFlags.NORMAL));

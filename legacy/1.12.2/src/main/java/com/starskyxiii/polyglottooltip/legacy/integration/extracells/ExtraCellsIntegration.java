@@ -37,7 +37,7 @@ public final class ExtraCellsIntegration implements Integration {
     }
 
     @Override
-    public void invalidate() {
+    public void invalidateSearch() {
         ExtraCellsFluids.TEXT.clear();
         stale = true;
     }

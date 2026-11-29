@@ -1,5 +1,7 @@
 package com.starskyxiii.polyglottooltip.legacy;
 
+import com.starskyxiii.polyglottooltip.core.ReloadImpact;
+
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashSet;
@@ -75,6 +77,10 @@ public final class Settings {
 
     public List<String> displayLanguages() {
         return displayLanguages;
+    }
+
+    public ReloadImpact diff(Settings next) {
+        return ReloadImpact.between(displayLanguages, chineseScriptMatching, next.displayLanguages, next.chineseScriptMatching);
     }
 
     public boolean alwaysShow() {

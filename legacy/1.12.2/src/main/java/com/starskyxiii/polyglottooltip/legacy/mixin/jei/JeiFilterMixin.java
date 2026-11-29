@@ -30,6 +30,8 @@ public abstract class JeiFilterMixin implements SearchIndex {
     @Unique private int polyglot$generation;
     @Unique private int polyglot$indexed;
 
+    @Unique private GeneralizedSuffixTree polyglot$replacement;
+
     @Shadow
     public abstract void modesChanged();
 
@@ -50,7 +52,9 @@ public abstract class JeiFilterMixin implements SearchIndex {
 
     @Inject(method = "getIngredientListUncached", at = @At("HEAD"))
     private void polyglot$beforeSearch(String filterText, CallbackInfoReturnable<List<?>> cir) {
-        JeiSearch.indexBeforeSearch(this);
+        if (polyglot$replacement == null && !filterText.isEmpty()) {
+            JeiSearch.indexBeforeSearch(this);
+        }
     }
 
     @Override
@@ -61,16 +65,22 @@ public abstract class JeiFilterMixin implements SearchIndex {
     @Override
     public void polyglot$indexPending(long budgetNanos) {
         if (polyglot$indexed < elementList.size()) {
-            polyglot$indexed = JeiSearch.indexPositions(elementList, polyglot$indexed, budgetNanos, polyglot$tokens::put);
+            GeneralizedSuffixTree target = polyglot$replacement == null ? polyglot$tokens : polyglot$replacement;
+            polyglot$indexed = JeiSearch.indexPositions(elementList, polyglot$indexed, budgetNanos, target::put);
+        }
+        if (polyglot$replacement != null && polyglot$indexed >= elementList.size()) {
+            polyglot$tokens = polyglot$replacement;
+            polyglot$replacement = null;
+            // Stock JEI re-combines existing trees here and drops the old token tree.
+            modesChanged();
+            notifyListenersOfChange();
         }
     }
 
     @Override
     public void polyglot$rebuild() {
         polyglot$generation = JeiSearch.track(this);
-        polyglot$tokens = new GeneralizedSuffixTree();
+        polyglot$replacement = new GeneralizedSuffixTree();
         polyglot$indexed = 0;
-        modesChanged();
-        notifyListenersOfChange();
     }
 }

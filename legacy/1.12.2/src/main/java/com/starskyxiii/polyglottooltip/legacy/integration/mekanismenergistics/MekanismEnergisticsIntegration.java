@@ -31,7 +31,7 @@ public final class MekanismEnergisticsIntegration implements Integration {
     }
 
     @Override
-    public void invalidate() {
+    public void invalidateSearch() {
         MekanismEnergisticsGases.TEXT.clear();
     }
 }

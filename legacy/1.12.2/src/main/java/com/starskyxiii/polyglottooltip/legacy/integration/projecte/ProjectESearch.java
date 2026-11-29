@@ -16,6 +16,6 @@ public final class ProjectESearch {
         if (guard == null || stack == null || primary == null) {
             return primary;
         }
-        return guard.call(() -> TEXT.text(primary, ItemNames.of(stack)), primary);
+        return guard.call(() -> TEXT.text(primary, ItemNames.forSearch(stack)), primary);
     }
 }

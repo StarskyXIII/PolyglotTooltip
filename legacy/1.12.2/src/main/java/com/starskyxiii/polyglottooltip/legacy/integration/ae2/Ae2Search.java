@@ -25,11 +25,11 @@ public final class Ae2Search {
         if (guard == null || primary == null || !(stack instanceof IAEItemStack)) {
             return primary;
         }
-        return guard.call(() -> TEXT.text(primary, ItemNames.of(((IAEItemStack) stack).getDefinition())), primary);
+        return guard.call(() -> TEXT.text(primary, ItemNames.forSearch(((IAEItemStack) stack).getDefinition())), primary);
     }
 
     public static int generation() {
-        return SecondaryLanguages.generation();
+        return SecondaryLanguages.searchGeneration();
     }
 
     static void refreshOpenTerminal() {

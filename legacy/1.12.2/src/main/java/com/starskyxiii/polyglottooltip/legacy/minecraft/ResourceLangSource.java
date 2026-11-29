@@ -5,7 +5,12 @@ import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.Reader;
 import java.nio.charset.StandardCharsets;
+import com.starskyxiii.polyglottooltip.core.LanguageCodePolicy;
+
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.Set;
+import java.util.function.Supplier;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -24,6 +29,38 @@ final class ResourceLangSource implements SecondaryDictionary.LangSource {
 
     @Override
     public void read(String languageCode, BiConsumer<String, String> sink) {
+        visitResources(languageCode, (location, resources) -> {
+            for (int index = 0; index < resources.size(); index++) {
+                readFile(location, index, resources.get(index), sink);
+            }
+        });
+    }
+
+    // The reloadable manager mutates its domain map in place. Resolve pack entries on
+    // the client thread, then give the worker exclusive ownership of those open streams.
+    Supplier<SecondaryDictionary.LangSource> prepare(List<String> languages) {
+        Set<String> codes = new LinkedHashSet<>();
+        for (String code : languages) {
+            codes.addAll(LanguageCodePolicy.fallbackChain(code));
+        }
+        Map<String, Map<String, String>> entries = new LinkedHashMap<>();
+        List<Runnable> reads = new ArrayList<>();
+        for (String code : codes) {
+            Map<String, String> translations = new LinkedHashMap<>();
+            entries.put(code, translations);
+            visitResources(code, (location, resources) -> reads.add(() -> {
+                for (int index = 0; index < resources.size(); index++) {
+                    readFile(location, index, resources.get(index), translations::put);
+                }
+            }));
+        }
+        return () -> {
+            reads.forEach(Runnable::run);
+            return (code, sink) -> entries.get(code).forEach(sink);
+        };
+    }
+
+    private void visitResources(String languageCode, BiConsumer<ResourceLocation, List<IResource>> visit) {
         List<String> domains;
         try {
             domains = new ArrayList<>(manager.func_135055_a());
@@ -44,9 +81,7 @@ final class ResourceLangSource implements SecondaryDictionary.LangSource {
                         "Could not list language files " + location, error);
                 continue;
             }
-            for (int index = 0; index < resources.size(); index++) {
-                readFile(location, index, resources.get(index), sink);
-            }
+            visit.accept(location, resources);
         }
     }
 

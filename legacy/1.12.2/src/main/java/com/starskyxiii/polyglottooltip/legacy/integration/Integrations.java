@@ -149,6 +149,13 @@ public final class Integrations {
         }
     }
 
+    public static void invalidateSearch() {
+        Integrations integrations = installed;
+        if (integrations != null) {
+            integrations.started.forEach((integration, guard) -> guard.run(integration::invalidateSearch));
+        }
+    }
+
     public synchronized void invalidate() {
         for (Map.Entry<Integration, IntegrationGuard> entry : started.entrySet()) {
             entry.getValue().run(entry.getKey()::invalidate);

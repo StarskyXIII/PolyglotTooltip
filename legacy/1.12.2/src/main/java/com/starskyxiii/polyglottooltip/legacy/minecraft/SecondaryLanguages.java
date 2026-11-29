@@ -5,10 +5,15 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.Executor;
+import java.util.concurrent.ForkJoinPool;
+import java.util.function.Supplier;
 
+import com.starskyxiii.polyglottooltip.core.ReloadRequests;
 import com.starskyxiii.polyglottooltip.legacy.Config;
+import com.starskyxiii.polyglottooltip.legacy.integration.Integrations;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.IReloadableResourceManager;
@@ -19,9 +24,20 @@ import net.minecraft.client.resources.Language;
 @SuppressWarnings("deprecation")
 public final class SecondaryLanguages implements IResourceManagerReloadListener {
     private static final SecondaryLanguages LISTENER = new SecondaryLanguages();
-    private static final AtomicInteger GENERATION = new AtomicInteger();
+    private static final ReloadRequests REQUESTS = new ReloadRequests();
+    private static volatile int searchGeneration;
     private static final List<Runnable> INVALIDATION = new CopyOnWriteArrayList<>();
-    private static volatile Map<String, SecondaryDictionary> dictionaries = Collections.emptyMap();
+    private static volatile Snapshot current = new Snapshot(Collections.emptyMap(), 0);
+
+    static final class Snapshot {
+        final Map<String, SecondaryDictionary> dictionaries;
+        final int generation;
+
+        Snapshot(Map<String, SecondaryDictionary> dictionaries, int generation) {
+            this.dictionaries = dictionaries;
+            this.generation = generation;
+        }
+    }
 
     private SecondaryLanguages() {}
 
@@ -47,17 +63,48 @@ public final class SecondaryLanguages implements IResourceManagerReloadListener 
         rebuild(new ResourceLangSource(manager));
     }
 
-    static synchronized void rebuild(SecondaryDictionary.LangSource source) {
+    public static void reloadAsync(Runnable onApplied) {
+        Minecraft client = Minecraft.func_71410_x();
+        List<String> languages = Config.settings().displayLanguages();
+        Supplier<SecondaryDictionary.LangSource> files = new ResourceLangSource(client.func_110442_L()).prepare(languages);
+        reloadAsync(languages, files, ForkJoinPool.commonPool(), client::func_152344_a, onApplied);
+    }
+
+    static void reloadAsync(List<String> languages, Supplier<SecondaryDictionary.LangSource> files,
+                            Executor worker, Executor client, Runnable onApplied) {
+        long request = REQUESTS.begin();
+        CompletableFuture.supplyAsync(() -> load(languages, files.get()), worker)
+                .thenAcceptAsync(loaded -> REQUESTS.apply(request, () -> {
+                    publish(loaded);
+                    onApplied.run();
+                }), client)
+                .exceptionally(error -> {
+                    REQUESTS.apply(request, () -> FailureLog.warn("load", "Could not reload secondary dictionaries", error));
+                    return null;
+                });
+    }
+
+    static void rebuild(SecondaryDictionary.LangSource source) {
+        long request = REQUESTS.begin();
         try {
-            Map<String, SecondaryDictionary> loaded = new LinkedHashMap<>();
-            for (String code : Config.settings().displayLanguages()) {
-                loaded.put(code, SecondaryDictionary.load(code, source));
-            }
-            dictionaries = Collections.unmodifiableMap(loaded);
+            Map<String, SecondaryDictionary> loaded = load(Config.settings().displayLanguages(), source);
+            REQUESTS.apply(request, () -> publish(loaded));
         } catch (RuntimeException error) {
-            FailureLog.warn("load|" + error.getClass().getName(), "Could not build secondary dictionaries", error);
+            FailureLog.warn("load", "Could not build secondary dictionaries", error);
         }
-        GENERATION.incrementAndGet();
+    }
+
+    private static Map<String, SecondaryDictionary> load(List<String> languages, SecondaryDictionary.LangSource source) {
+        Map<String, SecondaryDictionary> loaded = new LinkedHashMap<>();
+        for (String code : languages) {
+            loaded.put(code, SecondaryDictionary.load(code, source));
+        }
+        return Collections.unmodifiableMap(loaded);
+    }
+
+    private static void publish(Map<String, SecondaryDictionary> loaded) {
+        current = new Snapshot(loaded, current.generation + 1);
+        ++searchGeneration;
         for (Runnable callback : INVALIDATION) {
             try {
                 callback.run();
@@ -78,12 +125,25 @@ public final class SecondaryLanguages implements IResourceManagerReloadListener 
         INVALIDATION.remove(callback);
     }
 
+    static Snapshot snapshot() {
+        return current;
+    }
+
     public static Map<String, SecondaryDictionary> dictionaries() {
-        return dictionaries;
+        return current.dictionaries;
+    }
+
+    public static void invalidateSearch() {
+        ++searchGeneration;
+        Integrations.invalidateSearch();
+    }
+
+    public static int searchGeneration() {
+        return searchGeneration;
     }
 
     public static int generation() {
-        return GENERATION.get();
+        return current.generation;
     }
 
     public static String currentLanguage() {

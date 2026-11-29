@@ -32,7 +32,7 @@ public class SecondaryNamesTest {
 
     @Test
     public void dropsNamesEqualToPrimaryIgnoringFormatting() {
-        SecondaryNames result = SecondaryNames.of("§bIron Ingot ", LANGUAGES, names(), true, "en_us");
+        SecondaryNames result = SecondaryNames.of("§bIron Ingot ", LANGUAGES, names(), false, "zh_tw");
         assertEquals(Arrays.asList("鉄インゴット", "铁锭"), result.names());
     }
 

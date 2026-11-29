@@ -37,7 +37,7 @@ public final class ControllingIntegration implements Integration {
     }
 
     @Override
-    public void invalidate() {
+    public void invalidateSearch() {
         stale = true;
     }
 

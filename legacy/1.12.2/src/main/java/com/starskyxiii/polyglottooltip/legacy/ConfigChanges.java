@@ -2,6 +2,8 @@ package com.starskyxiii.polyglottooltip.legacy;
 
 import java.util.List;
 
+import com.starskyxiii.polyglottooltip.core.ReloadImpact;
+
 import org.apache.logging.log4j.LogManager;
 
 import com.starskyxiii.polyglottooltip.legacy.minecraft.SecondaryLanguages;
@@ -20,8 +22,11 @@ public final class ConfigChanges {
         }
         Settings before = Config.settings();
         Config.saveChanges();
-        if (!before.equals(Config.settings())) {
-            SecondaryLanguages.rebuild();
+        ReloadImpact impact = before.diff(Config.settings());
+        if (impact == ReloadImpact.FULL_LANGUAGE_RELOAD) {
+            SecondaryLanguages.reloadAsync(() -> {});
+        } else if (impact == ReloadImpact.SEARCH_ONLY) {
+            SecondaryLanguages.invalidateSearch();
         }
         List<String> restart = Config.integrationsNeedingRestart();
         if (restart.isEmpty()) {

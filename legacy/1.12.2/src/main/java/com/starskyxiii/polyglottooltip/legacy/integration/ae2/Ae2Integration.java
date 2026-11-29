@@ -37,7 +37,7 @@ public final class Ae2Integration implements Integration {
     }
 
     @Override
-    public void invalidate() {
+    public void invalidateSearch() {
         Ae2Search.TEXT.clear();
         stale = true;
     }

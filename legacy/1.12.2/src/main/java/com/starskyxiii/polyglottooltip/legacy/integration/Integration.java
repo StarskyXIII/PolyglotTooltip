@@ -7,5 +7,9 @@ public interface Integration {
 
     void start();
 
-    default void invalidate() {}
+    default void invalidateSearch() {}
+
+    default void invalidate() {
+        invalidateSearch();
+    }
 }

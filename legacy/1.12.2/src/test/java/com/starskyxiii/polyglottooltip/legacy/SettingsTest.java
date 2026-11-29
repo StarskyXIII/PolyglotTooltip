@@ -9,8 +9,20 @@ import java.util.Collections;
 import java.util.List;
 
 import org.junit.Test;
+import com.starskyxiii.polyglottooltip.core.ReloadImpact;
 
 public class SettingsTest {
+    @Test
+    public void comparesOnlySettingsThatChangeDerivedData() {
+        List<String> same = Collections.singletonList(" EN_US ");
+        Settings styled = new Settings(same, true, true, "&a", "&b");
+        Settings search = new Settings(same, false, false, "&7", "&7");
+        Settings language = new Settings(Collections.singletonList("ja_jp"), true, false, "&e", "&b");
+        assertEquals(ReloadImpact.NONE, Settings.DEFAULT.diff(styled));
+        assertEquals(ReloadImpact.SEARCH_ONLY, styled.diff(search));
+        assertEquals(ReloadImpact.FULL_LANGUAGE_RELOAD, styled.diff(language));
+    }
+
     @Test
     public void lowercasesTrimsAndDeduplicatesInOrder() {
         Settings settings = new Settings(

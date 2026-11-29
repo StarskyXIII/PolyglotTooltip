@@ -30,7 +30,7 @@ public final class RsSearch {
             return primary;
         }
         if (stack instanceof GridStackItem) {
-            return guard.call(() -> TEXT.text(primary, ItemNames.of(((GridStackItem) stack).getStack())), primary);
+            return guard.call(() -> TEXT.text(primary, ItemNames.forSearch(((GridStackItem) stack).getStack())), primary);
         }
         if (stack instanceof GridStackFluid) {
             return guard.call(() -> TEXT.text(primary, FluidSecondaryNames.names(((GridStackFluid) stack).getStack())),
@@ -47,7 +47,7 @@ public final class RsSearch {
     }
 
     public static int generation() {
-        return SecondaryLanguages.generation();
+        return SecondaryLanguages.searchGeneration();
     }
 
     static void refreshOpenGrid() {

@@ -25,7 +25,7 @@ public final class NotEnoughEnergisticsIntegration implements Integration {
         if (guard == null || primary == null || stack == null) {
             return primary;
         }
-        return guard.call(() -> TEXT.text(primary, ItemNames.of(stack)), primary);
+        return guard.call(() -> TEXT.text(primary, ItemNames.forSearch(stack)), primary);
     }
 
     @Override
@@ -44,7 +44,7 @@ public final class NotEnoughEnergisticsIntegration implements Integration {
     }
 
     @Override
-    public void invalidate() {
+    public void invalidateSearch() {
         TEXT.clear();
     }
 }

@@ -20,7 +20,7 @@ public final class IntegratedTerminalsSearch {
         if (guard == null || stack == null) {
             return false;
         }
-        return guard.call(() -> anySecondary(TEXT.text(stack.func_82833_r(), ItemNames.of(stack)), matches), false);
+        return guard.call(() -> anySecondary(TEXT.text(stack.func_82833_r(), ItemNames.forSearch(stack)), matches), false);
     }
 
     public static boolean fluidMatches(FluidStack stack, Predicate<String> matches) {

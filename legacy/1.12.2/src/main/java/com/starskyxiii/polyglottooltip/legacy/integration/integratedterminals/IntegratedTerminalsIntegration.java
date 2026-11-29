@@ -31,7 +31,7 @@ public final class IntegratedTerminalsIntegration implements Integration {
     }
 
     @Override
-    public void invalidate() {
+    public void invalidateSearch() {
         IntegratedTerminalsSearch.TEXT.clear();
     }
 }

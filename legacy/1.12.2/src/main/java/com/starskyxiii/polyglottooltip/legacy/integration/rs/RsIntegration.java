@@ -37,7 +37,7 @@ public final class RsIntegration implements Integration {
     }
 
     @Override
-    public void invalidate() {
+    public void invalidateSearch() {
         RsSearch.TEXT.clear();
         stale = true;
     }

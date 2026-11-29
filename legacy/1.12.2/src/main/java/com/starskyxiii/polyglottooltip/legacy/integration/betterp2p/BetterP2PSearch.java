@@ -41,7 +41,7 @@ public final class BetterP2PSearch {
                 return names;
             }
         }
-        return types(ItemNames.of(stack).names());
+        return types(ItemNames.forSearch(stack).names());
     }
 
     private static String typeKey(ItemStack stack) {

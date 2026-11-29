@@ -16,6 +16,6 @@ public final class ThaumicEnergisticsSearch {
         if (guard == null || primary == null || !(stack instanceof IAEItemStack)) {
             return primary;
         }
-        return guard.call(() -> TEXT.text(primary, ItemNames.of(((IAEItemStack) stack).getDefinition())), primary);
+        return guard.call(() -> TEXT.text(primary, ItemNames.forSearch(((IAEItemStack) stack).getDefinition())), primary);
     }
 }

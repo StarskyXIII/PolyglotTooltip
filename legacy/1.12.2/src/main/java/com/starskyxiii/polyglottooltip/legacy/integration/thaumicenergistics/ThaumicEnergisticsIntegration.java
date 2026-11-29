@@ -40,7 +40,7 @@ public final class ThaumicEnergisticsIntegration implements Integration {
     }
 
     @Override
-    public void invalidate() {
+    public void invalidateSearch() {
         ThaumicEnergisticsSearch.TEXT.clear();
     }
 

@@ -36,7 +36,7 @@ public final class JeiSearch {
 
     public static int track(SearchIndex index) {
         current = new WeakReference<>(index);
-        return SecondaryLanguages.generation();
+        return SecondaryLanguages.searchGeneration();
     }
 
     public static int indexPositions(List<?> elements, int from, long budgetNanos, ObjIntConsumer<String> put) {
@@ -62,7 +62,7 @@ public final class JeiSearch {
     static void refresh() {
         IntegrationGuard active = guard;
         SearchIndex index = current.get();
-        if (active != null && index != null && index.polyglot$generation() != SecondaryLanguages.generation()) {
+        if (active != null && index != null && index.polyglot$generation() != SecondaryLanguages.searchGeneration()) {
             active.run(index::polyglot$rebuild);
         }
     }
@@ -107,10 +107,10 @@ public final class JeiSearch {
 
     private static List<String> secondaryNames(Object ingredient) {
         if (ingredient instanceof ItemStack) {
-            return ItemNames.of((ItemStack) ingredient).names();
+            return ItemNames.forSearch((ItemStack) ingredient).names();
         }
         if (ingredient instanceof FluidStack) {
-            return FluidSecondaryNames.names((FluidStack) ingredient).names();
+            return new java.util.ArrayList<>(FluidSecondaryNames.of((FluidStack) ingredient).values());
         }
         return MekanismGasNames.search(ingredient);
     }

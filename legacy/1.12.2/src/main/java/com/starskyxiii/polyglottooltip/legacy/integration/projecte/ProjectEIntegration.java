@@ -31,7 +31,7 @@ public final class ProjectEIntegration implements Integration {
     }
 
     @Override
-    public void invalidate() {
+    public void invalidateSearch() {
         ProjectESearch.TEXT.clear();
     }
 }

@@ -59,7 +59,7 @@ public final class SecondaryNames {
             }
             String trimmed = name.trim();
             String plain = plain(trimmed);
-            if (plain.isEmpty() || plain.equals(shown)) {
+            if (plain.isEmpty() || (!alwaysShow && plain.equals(shown))) {
                 continue;
             }
             seen.add(trimmed);
