@@ -14,7 +14,8 @@ import static org.junit.Assert.*;
 public class MixinInvariantsTest {
     private static final Path RESOURCES = Paths.get("src/main/resources");
     private static final Set<String> INJECTORS = new HashSet<>(Arrays.asList("Inject", "Redirect", "ModifyArg",
-            "ModifyVariable", "ModifyReturnValue", "ModifyExpressionValue", "WrapOperation", "WrapWithCondition"));
+            "ModifyArgs", "ModifyConstant", "ModifyReceiver", "ModifyVariable", "ModifyReturnValue",
+            "ModifyExpressionValue", "WrapMethod", "WrapOperation", "WrapWithCondition"));
     private static final Set<String> REDIRECTS = new HashSet<>(Arrays.asList(
             "theoneprobe.TopOverlayMixin#polyglot$render(Lmcjty/theoneprobe/apiimpl/ProbeInfo;"
                     + "Lmcjty/theoneprobe/api/IOverlayStyle;DDLmcjty/theoneprobe/api/IElement;"

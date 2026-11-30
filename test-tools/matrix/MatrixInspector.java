@@ -170,7 +170,8 @@ public class MatrixInspector {
         JsonObject ref = new JsonObject();
         if (config.has("refmap") && jar.getEntry(config.get("refmap").getAsString())!=null)
             ref=json(jar, config.get("refmap").getAsString());
-        final JsonObject refmap = ref;
+        JsonObject injectors = config.getAsJsonObject("injectors");
+        int defaultRequire = injectors != null && injectors.has("defaultRequire") ? injectors.get("defaultRequire").getAsInt() : 0;
         for (String side : List.of("mixins","client")) {
             if (!config.has(side)) continue;
             for (JsonElement entry : config.getAsJsonArray(side)) {
@@ -183,46 +184,55 @@ public class MatrixInspector {
                     if (own) fail("missing mixin "+mix);
                     continue;
                 }
-                inspectClass(jar, mix, refmap, own);
+                inspectClass(jar, mix, ref, own, defaultRequire);
             }
         }
     }
 
-    void inspectClass(ZipFile jar, String mix, JsonObject refmap, boolean own) throws IOException {
+    void inspectClass(ZipFile jar, String mix, JsonObject refmap, boolean own, int defaultRequire) throws IOException {
         ClassNode c = node(jar, mix, ClassReader.SKIP_CODE);
         for (AnnotationNode a : annotations(c.visibleAnnotations, c.invisibleAnnotations)) {
             if (!simple(a).equals("Mixin")) continue;
-            List<Object> targets = new ArrayList<>(values(a, "targets"));
-            targets.addAll(values(a, "value"));
-            for (Object obj : targets) {
+            List<Object> declared = new ArrayList<>(values(a, "targets"));
+            declared.addAll(values(a, "value"));
+            Map<String, ClassNode> targets = new LinkedHashMap<>();
+            for (Object obj : declared) {
                 String target = obj instanceof Type t ? t.getInternalName() : obj.toString().replace('.', '/');
                 if (!own && !hooks.containsKey(target)) continue;
-                if (own && !classes.containsKey(target)) {
-                    fail(mix + " target class missing " + target);
-                    continue;
-                }
-                ClassNode tc = own ? node(classes.get(target), target, 0) : null;
-                for (MethodNode handler : c.methods) {
-                    for (AnnotationNode ann : annotations(handler.visibleAnnotations, handler.invisibleAnnotations)) {
-                        String kind = simple(ann);
-                        if (own && kind.equals("Accessor")) {
-                            Type[] args = Type.getArgumentTypes(handler.desc);
-                            String desc = args.length == 0 ? Type.getReturnType(handler.desc).getDescriptor() : args[0].getDescriptor();
-                            for (Object field : values(ann,"value")) {
-                                if (tc.fields.stream().noneMatch(f -> f.name.equals(field) && f.desc.equals(desc)))
-                                    fail(mix + " missing field " + target + "." + field + ":" + desc);
-                            }
-                            continue;
+                targets.put(target, own && classes.containsKey(target) ? node(classes.get(target), target, 0) : null);
+            }
+            if (own && targets.values().stream().allMatch(Objects::isNull)) {
+                fail(mix + " target class missing " + String.join(", ", targets.keySet()));
+                continue;
+            }
+            for (MethodNode handler : c.methods) {
+                for (AnnotationNode ann : annotations(handler.visibleAnnotations, handler.invisibleAnnotations)) {
+                    String kind = simple(ann);
+                    if (own && kind.equals("Accessor")) {
+                        Type[] args = Type.getArgumentTypes(handler.desc);
+                        String desc = args.length == 0 ? Type.getReturnType(handler.desc).getDescriptor() : args[0].getDescriptor();
+                        for (Object field : values(ann, "value")) {
+                            targets.forEach((name, tc) -> {
+                                if (tc == null || tc.fields.stream().noneMatch(f -> f.name.equals(field) && f.desc.equals(desc)))
+                                    fail(mix + " missing field " + name + "." + field + ":" + desc);
+                            });
                         }
-                        List<String> selectors = new ArrayList<>();
-                        if (kind.equals("Overwrite")) selectors.add(handler.name + handler.desc);
-                        if (kind.equals("Invoker"))
-                            for (Object name : values(ann,"value")) selectors.add(name + handler.desc);
-                        for (Object raw : values(ann, "method"))
-                            selectors.add(member(mapped(refmap, mix, raw.toString())));
-                        if (selectors.isEmpty()) continue;
-                        if (own) verifyHandler(tc, selectors, ann, refmap, mix);
-                        else for (String selector : selectors)
+                        continue;
+                    }
+                    List<String> selectors = new ArrayList<>();
+                    if (kind.equals("Overwrite")) selectors.add(handler.name + handler.desc);
+                    if (kind.equals("Invoker"))
+                        for (Object name : values(ann, "value")) selectors.add(name + handler.desc);
+                    for (Object raw : values(ann, "method"))
+                        selectors.add(member(mapped(refmap, mix, raw.toString())));
+                    if (selectors.isEmpty()) continue;
+                    if (own) {
+                        int require = (int) values(ann, "require").stream().findFirst().orElse(-1);
+                        boolean optional = (require < 0 ? defaultRequire : require) == 0 &&
+                                !kind.equals("Invoker") && !kind.equals("Overwrite");
+                        verifyHandler(targets, selectors, ann, refmap, mix, handler.name + handler.desc, optional);
+                    } else {
+                        for (String target : targets.keySet()) for (String selector : selectors)
                             compare(jar, new Hook(target, selector, kind, mix));
                     }
                 }
@@ -230,28 +240,46 @@ public class MatrixInspector {
         }
     }
 
-    void verifyHandler(ClassNode tc, List<String> selectors, AnnotationNode ann, JsonObject ref, String mix) {
-        String source = filename(classes.get(tc.name)) + " " + mix + " " + tc.name + ".";
-        boolean matched = false;
-        for (MethodNode m : tc.methods) {
-            if (selectors.stream().noneMatch(selector -> matches(selector, m))) continue;
-            matched = true;
-            checked++;
-            String signature = m.name + m.desc;
-            hooks.computeIfAbsent(tc.name, key -> new ArrayList<>()).add(new Hook(tc.name, signature, simple(ann), mix));
-            for (Object point : values(ann, "at")) {
-                AnnotationNode at = (AnnotationNode)point;
-                if (!values(at, "value").contains("INVOKE")) continue;
-                String call = mapped(ref, mix, values(at, "target").get(0).toString());
-                int hits = 0;
-                for (AbstractInsnNode insn : m.instructions) {
-                    if (insn instanceof MethodInsnNode i && (call.equals("L"+i.owner+";"+i.name+i.desc)
-                            || call.equals(i.name+i.desc))) hits++;
-                }
-                if (hits == 0) fail(source + signature + " INVOKE " + call + " hits=0");
-            }
+    void verifyHandler(Map<String, ClassNode> targets, List<String> selectors, AnnotationNode ann,
+                       JsonObject ref, String mix, String handler, boolean optional) {
+        List<String> misses = new ArrayList<>();
+        List<String> invokes = new ArrayList<>();
+        for (Object point : values(ann, "at")) {
+            AnnotationNode at = (AnnotationNode) point;
+            if (values(at, "value").contains("INVOKE"))
+                invokes.add(mapped(ref, mix, values(at, "target").get(0).toString()));
         }
-        if (!matched) fail(source + " missing " + selectors);
+        int totalHits = 0;
+        for (var target : targets.entrySet()) {
+            ClassNode tc = target.getValue();
+            if (tc == null) {
+                misses.add("missing target class " + target.getKey());
+                continue;
+            }
+            String source = filename(classes.get(tc.name)) + " " + tc.name + ".";
+            boolean matched = false;
+            for (MethodNode m : tc.methods) {
+                if (selectors.stream().noneMatch(selector -> matches(selector, m))) continue;
+                matched = true;
+                checked++;
+                String signature = m.name + m.desc;
+                hooks.computeIfAbsent(tc.name, key -> new ArrayList<>()).add(new Hook(tc.name, signature, simple(ann), mix));
+                if (invokes.isEmpty()) totalHits++;
+                for (String call : invokes) {
+                    int hits = 0;
+                    for (AbstractInsnNode insn : m.instructions) {
+                        if (insn instanceof MethodInsnNode i && (call.equals("L"+i.owner+";"+i.name+i.desc)
+                                || call.equals(i.name+i.desc))) hits++;
+                    }
+                    totalHits += hits;
+                    if (hits == 0) misses.add(source + signature + " INVOKE " + call + " hits=0");
+                }
+            }
+            if (!matched) misses.add(source + " missing " + selectors);
+        }
+        // Optional handlers can cover alternative targets, but a completely unbound handler is a matrix gap.
+        if (optional && totalHits == 0) fail(mix + "#" + handler + " totalHits=0: " + String.join(", ", misses));
+        if (!optional) for (String miss : misses) fail(mix + "#" + handler + " " + miss);
     }
 
     void compare(ZipFile jar, Hook other) {
@@ -321,7 +349,8 @@ public class MatrixInspector {
                 ExecutorService pool = Executors.newFixedThreadPool(Math.min(6, Runtime.getRuntime().availableProcessors()));
                 try {
                     for (Path file : files.filter(p -> p.toString().endsWith(".jar")).sorted().toList()) {
-                        if (file.getFileName().toString().startsWith("polyglottooltip-")) continue;
+                        String name = file.getFileName().toString();
+                        if (name.startsWith("polyglottooltip-") || name.startsWith("polyglot-devbridge-")) continue;
                         ZipFile jar = new ZipFile(file.toFile());
                         scan.configs.put(jar, new ArrayList<>());
                         pending.put(jar, pool.submit(() -> readIndex(jar)));
