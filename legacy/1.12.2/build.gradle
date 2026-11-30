@@ -73,6 +73,7 @@ dependencies {
     bundled('com.github.houbb:heaven:0.13.0') { transitive = false }
     bundled('com.github.houbb:nlp-common:0.0.5') { transitive = false }
     testImplementation('zone.rong:mixinbooter:10.6') { transitive = false }
+    testImplementation('curse.maven:theoneprobe-885670:8896757') { transitive = false }
     testImplementation('curse.maven:had-enough-items-557549:7387686') { transitive = false }
     testImplementation 'junit:junit:4.13.2'
 }
