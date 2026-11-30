@@ -655,7 +655,7 @@ async function keys(world) {
   return {checks, pass: Object.keys(checks).length > 0 && Object.values(checks).every(check => check.pass)};
 }
 
-async function containers(world, storageResult) {
+async function containerItems(world) {
   const {item, metadata, fluid, fluidName, name} = config.slot.container;
   const empty = await call('pack.item', {item, metadata});
   const filled = await call('pack.item', {item, metadata, nbt: '{Fluid:{FluidName:"' + fluid + '",Amount:1000}}'});
@@ -672,11 +672,15 @@ async function containers(world, storageResult) {
     && (!drum || (drum.unchanged && drum.tooltip.some(line => plain(line) === 'Bronze Drum (Water)'))) && base && plain(filled.tooltip[1]) === base + ' (' + fluidName + ')'
     && filled.tooltip.slice(2).some(line => plain(line).length > 0) && plain(empty.tooltip[1]) === base && !/\([^)]*\)/.test(base)
     && plain(bucket.tooltip[1]) === 'Water Bucket';
+  return {empty, filled, hover, retained, drum, bucket, itemsPass, pass: Boolean(itemsPass)};
+}
+
+async function containers(world, storageResult, items) {
   const widgets = {};
   if (hasMod(world, 'modularui')) await step(widgets, 'mui', () => fluidGui('mui'));
   if (hasMod(world, 'gregtech')) await step(widgets, 'gt', () => fluidGui('gt'));
   if (hasMod(world, 'appliedenergistics2')) widgets.ae = storageResult.checks?.aeFluid;
-  return {empty, filled, hover, retained, drum, bucket, widgets, itemsPass, pass: Boolean(itemsPass && Object.keys(widgets).length &&
+  return {...items, widgets, pass: Boolean(items.pass && Object.keys(widgets).length &&
     Object.values(widgets).every(widget => widget?.pass))};
 }
 
@@ -699,10 +703,12 @@ try {
   const results = {};
   await step(results, 'health', () => health(world, 'start'));
   await step(results, 'hud', () => hud(world));
+  const itemProbes = {};
+  await step(itemProbes, 'containerItems', () => containerItems(world));
   await step(results, 'viewer', () => viewer(world));
   await step(results, 'storage', () => storage(world));
   await step(results, 'keys', () => keys(world));
-  await step(results, 'containers', () => containers(world, results.storage));
+  await step(results, 'containers', () => containers(world, results.storage, itemProbes.containerItems));
   await step(results, 'coverage', coverage);
   const finalHealth = await health(world, 'end');
   results.health.final = finalHealth;
