@@ -447,13 +447,19 @@ async function controlling(provider) {
   const jump = keyRows(all).find(row => row.key === 'key.jump');
   const name = await query(english['key.jump'].toLowerCase());
   const category = await query(english['key.categories.movement'].toLowerCase(), {boxSearchCategory: true});
-  const movement = keyRows(all).filter(row => row.category === 'key.categories.movement').map(row => row.key);
+  const categories = [...new Set(keyRows(all).map(row => row.category))];
+  const categoryNames = (await call('probe.coreItem', {keys: categories, languages: ['en_us']})).keys;
+  const word = english['key.categories.movement'].toLowerCase();
+  const movement = keyRows(all).filter(row => {
+    const name = categoryNames[row.category];
+    return [name.standard, name.dictionary.en_us].some(value => lower(value).includes(word));
+  }).map(row => row.key);
   await query('', {boxSearchCategory: true});
   const shownHas = (text, word) => lower(text).includes(word.toLowerCase());
   const parts = {
     name: keyRows(name).some(row => row.key === 'key.jump') && !keyRows(name).some(row => row.key === 'key.attack'),
     category: movement.length > 0 && movement.every(key => keyRows(category).some(row => row.key === key))
-      && keyRows(category).every(row => row.category === 'key.categories.movement'),
+      && keyRows(category).every(row => movement.includes(row.key)),
   };
   const valid = Boolean(jump) && english['key.jump'] && !shownHas(jump.label, english['key.jump']);
   const result = partsExpectation(provider, parts, {english, jumpLabel: jump?.label, all: keyRows(all).length,
