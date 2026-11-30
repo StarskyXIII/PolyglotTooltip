@@ -686,6 +686,7 @@ try {
   const world = await waitFor(state => state.world && state.player, 1200000, 'World readiness');
   await record('status-world', world);
   if (world.screen) await call('screen.close');
+  await record('game-settings', await call('pack.setup'));
   const results = {};
   await step(results, 'health', () => health(world, 'start'));
   await step(results, 'hud', () => hud(world));

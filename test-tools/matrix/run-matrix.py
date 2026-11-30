@@ -167,6 +167,16 @@ def run_pack(key, mode, folder, args):
         assert tree(backup / 'config') == before, 'config backup differs from the clone'
         assert not options.is_file() or sha(backup / 'options.txt') == options_sha
         backed_up = True
+        if key == 'nomiceu':
+            # Reproduce the reported Simplified Chinese primary and English secondary tooltip.
+            cfg = game / 'config/polyglottooltip.cfg'
+            text, count = re.subn(r'(?ms)^( +S:displayLanguage <)[^>]*>', r'\1\n        en_us\n     >', cfg.read_text(encoding='utf-8'))
+            if count != 1: raise ValueError('Expected one displayLanguage list')
+            cfg.write_text(text, encoding='utf-8')
+            languages = languages_of(game)
+            text, count = re.subn(r'(?m)^lang:.*$', 'lang:zh_cn', options.read_text(encoding='utf-8'))
+            if count != 1: raise ValueError('Expected one primary language')
+            options.write_text(text, encoding='utf-8')
         if products:
             hidden = products[0].with_name(products[0].name + HIDDEN)
             products[0].rename(hidden)
