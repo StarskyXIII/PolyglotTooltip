@@ -238,6 +238,15 @@ async function hudCheck(state, keys, current) {
         result.checks.push(row);
       }
     }
+    if (hasMod(state, 'gregtech') && kinds.includes('top')) {
+      await call('world.command', {command: '/setblock 54 4 0 gregtech:machine 0 replace {MetaId:"gregtech:quantum_tank.uhv",MetaTileEntity:{FluidInventory:{FluidName:"oxygen",Amount:1000}}}'});
+      const aim = await call('hud.world', {target: 'furnace'});
+      await call('wait.ticks', {ticks: 30});
+      try {
+        const capture = await call('hud.capture', {kind: 'top', name: 'pt112-tank-' + Date.now() + '.png', text: 'Quantum Tank V'});
+        result.tank = {aim, draws: capture.matched.text, tree: capture.matched.tree, path: capture.path};
+      } catch (error) { result.tank = {aim, error: String(error.message || error)}; }
+    }
   } catch (error) { result.error = String(error.message || error); }
   finally { result.restored = await call('hud.settings', {restore: true}).catch(error => String(error.message || error)); }
   result.pass = !result.error && result.checks.length === kinds.length * 3 && result.checks.every(row => row.pass);
