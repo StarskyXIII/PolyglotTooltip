@@ -368,6 +368,8 @@ def main():
                     if isinstance(check.get('checks'), dict):
                         detail = detail or ', '.join(name for name, sub in check['checks'].items() if not sub.get('pass'))
                     status = 'PASS' if ok else 'FAIL ' + str(detail or '')
+                    if dimension not in summary:
+                        status = 'No final result'
                     rows.append(f"| {label} | {dimension} | {status} |")
                     failed |= not ok
                 status = 'PASS' if result['pass_'] else 'FAIL'
