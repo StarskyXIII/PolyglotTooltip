@@ -12,6 +12,7 @@ import java.util.function.BiConsumer;
 import java.util.regex.Pattern;
 
 import com.starskyxiii.polyglottooltip.core.LanguageCodePolicy;
+import com.google.common.collect.Maps;
 
 import net.minecraft.client.resources.IResourceManager;
 
@@ -77,6 +78,11 @@ public final class SecondaryDictionary {
 
     public boolean hasOwnKey(String key) {
         return key != null && ownKeys.contains(key);
+    }
+
+    SecondaryDictionary withoutFallback() {
+        return ownKeys.size() == entries.size() ? this
+                : new SecondaryDictionary(languageCode, Maps.filterKeys(entries, ownKeys::contains), ownKeys);
     }
 
     public Set<String> keys() {

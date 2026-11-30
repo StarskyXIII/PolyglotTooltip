@@ -8,7 +8,9 @@ import static org.junit.Assert.fail;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import org.junit.Test;
 
@@ -101,6 +103,30 @@ public class TooltipLinesTest {
         List<String> lines = new ArrayList<>(Arrays.asList("水", "1000 mB"));
         TooltipLines.insertAfterName(lines, Arrays.asList("Water", "みず"), "§7");
         assertEquals(Arrays.asList("水", "§7Water", "§7みず", "1000 mB"), lines);
+    }
+
+    @Test
+    public void pairsEachTitleWithFluidNamesInItsOwnLanguage() {
+        List<String> languages = Arrays.asList("en_us", "ja_jp", "fr_fr");
+        Map<String, String> translations = new HashMap<>();
+        translations.put("en_us", "Quantum Tank V");
+        translations.put("ja_jp", "量子タンク V");
+        translations.put("fr_fr", "Réservoir V");
+        SecondaryNames titles = SecondaryNames.of("量子缸 V", languages, translations, false, "zh_cn");
+        translations.clear();
+        translations.put("en_us", "Oxygen Gas");
+        translations.put("ja_jp", "酸素ガス");
+        SecondaryNames fluid = SecondaryNames.of("气态氧", languages, translations, false, "zh_cn");
+        assertEquals(Arrays.asList("Quantum Tank V (Oxygen Gas)", "量子タンク V (酸素ガス)", "Réservoir V"),
+                ContainedFluidNames.combine("量子缸 V", titles, Collections.singletonList(fluid), languages));
+
+        translations.clear();
+        translations.put("en_us", "Tank");
+        translations.put("ja_jp", "Tank");
+        titles = SecondaryNames.of("储罐", languages, translations, false, "zh_cn");
+        assertEquals(Collections.singletonList("Tank"), titles.names());
+        assertEquals(Arrays.asList("Tank (Oxygen Gas)", "Tank (酸素ガス)"),
+                ContainedFluidNames.combine("储罐", titles, Collections.singletonList(fluid), languages));
     }
 
     @Test

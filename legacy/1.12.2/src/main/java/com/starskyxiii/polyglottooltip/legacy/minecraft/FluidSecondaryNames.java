@@ -31,8 +31,20 @@ public final class FluidSecondaryNames {
         RESOLVERS.add(resolver);
     }
 
-    @SuppressWarnings("deprecation")
     public static Map<String, String> of(FluidStack stack) {
+        return of(stack, SecondaryLanguages.dictionaries());
+    }
+
+    static SecondaryNames forContainer(FluidStack stack, String primary, Settings settings) {
+        Map<String, SecondaryDictionary> dictionaries = new LinkedHashMap<>();
+        SecondaryLanguages.dictionaries().forEach((code, dictionary) ->
+                dictionaries.put(code, dictionary.withoutFallback()));
+        return SecondaryNames.of(primary, settings.displayLanguages(), of(stack, dictionaries),
+                settings.alwaysShow(), SecondaryLanguages.currentLanguage());
+    }
+
+    @SuppressWarnings("deprecation")
+    private static Map<String, String> of(FluidStack stack, Map<String, SecondaryDictionary> dictionaries) {
         Fluid fluid = stack == null ? null : stack.getFluid();
         if (fluid == null) {
             return Collections.emptyMap();
@@ -43,7 +55,7 @@ public final class FluidSecondaryNames {
             String key = consistentKey(actual, Arrays.asList(fluid.getUnlocalizedName(stack),
                     block == null ? null : block.func_149739_a() + ".name"),
                     candidate -> TextFormatting.func_110646_a(I18n.func_74838_a(candidate)).trim());
-            return resolve(stack, key, actual, SecondaryLanguages.dictionaries(), RESOLVERS);
+            return resolve(stack, key, actual, dictionaries, RESOLVERS);
         } catch (RuntimeException error) {
             FailureLog.debug("fluid|" + FailureLog.failureKey(fluid, error),
                     "Fluid consistency check failed for " + fluid.getClass().getName(), error);

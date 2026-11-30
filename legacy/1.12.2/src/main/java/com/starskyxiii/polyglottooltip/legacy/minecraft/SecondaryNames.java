@@ -16,15 +16,18 @@ public final class SecondaryNames {
     public static final String PARTIAL_SUFFIX = "(partial)";
 
     private final List<String> names;
+    private final Map<String, String> byLanguage;
     private final Map<String, List<String>> untranslated;
     private final String source;
 
     private SecondaryNames(List<String> names) {
-        this(names, Collections.<String, List<String>>emptyMap(), null);
+        this(names, Collections.emptyMap(), Collections.emptyMap(), null);
     }
 
-    private SecondaryNames(List<String> names, Map<String, List<String>> untranslated, String source) {
+    private SecondaryNames(List<String> names, Map<String, String> byLanguage,
+                           Map<String, List<String>> untranslated, String source) {
         this.names = names;
+        this.byLanguage = byLanguage;
         this.untranslated = untranslated;
         this.source = source;
     }
@@ -48,6 +51,7 @@ public final class SecondaryNames {
         }
         String shown = primary == null ? null : plain(primary);
         Set<String> seen = new LinkedHashSet<>();
+        Map<String, String> byLanguage = new LinkedHashMap<>();
         Map<String, List<String>> untranslated = new LinkedHashMap<>();
         for (String language : languages) {
             if (!alwaysShow && language.equalsIgnoreCase(currentLanguage)) {
@@ -63,13 +67,14 @@ public final class SecondaryNames {
                 continue;
             }
             seen.add(trimmed);
+            byLanguage.put(language, trimmed);
             List<String> parts = untranslatedByLanguage == null ? null : untranslatedByLanguage.get(language);
             if (parts != null && !parts.isEmpty()) {
                 untranslated.put(language, parts);
             }
         }
         return seen.isEmpty() ? EMPTY : new SecondaryNames(Collections.unmodifiableList(new ArrayList<>(seen)),
-                Collections.unmodifiableMap(untranslated), null);
+                Collections.unmodifiableMap(byLanguage), Collections.unmodifiableMap(untranslated), null);
     }
 
     public static String plain(String text) {
@@ -78,6 +83,10 @@ public final class SecondaryNames {
 
     public List<String> names() {
         return names;
+    }
+
+    Map<String, String> byLanguage() {
+        return byLanguage;
     }
 
     public boolean isEmpty() {
@@ -104,10 +113,10 @@ public final class SecondaryNames {
             }
         }
         return merged.size() == names.size() ? this
-                : new SecondaryNames(Collections.unmodifiableList(new ArrayList<>(merged)), untranslated, source);
+                : new SecondaryNames(Collections.unmodifiableList(new ArrayList<>(merged)), byLanguage, untranslated, source);
     }
 
     public SecondaryNames withSource(String source) {
-        return isEmpty() ? EMPTY : new SecondaryNames(names, untranslated, source);
+        return isEmpty() ? EMPTY : new SecondaryNames(names, byLanguage, untranslated, source);
     }
 }

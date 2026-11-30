@@ -74,7 +74,8 @@ public final class TooltipLines {
         try {
             List<String> lines = event.getToolTip();
             Settings settings = Config.settings();
-            insertAfterName(lines, names.apply(stack).names(), settings.tooltipPrefix());
+            SecondaryNames titles = names.apply(stack);
+            insertAfterName(lines, ContainedFluidNames.titles(stack, lines, titles, settings), settings.tooltipPrefix());
             if (stack != null && !stack.func_190926_b()) {
                 EnchantmentLines.apply(stack, lines, settings, SecondaryLanguages.dictionaries(),
                         SecondaryLanguages.currentLanguage());
