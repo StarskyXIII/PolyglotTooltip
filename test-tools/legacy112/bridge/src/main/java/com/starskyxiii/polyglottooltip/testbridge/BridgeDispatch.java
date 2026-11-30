@@ -163,9 +163,21 @@ public final class BridgeDispatch {
             case "carbon.open": return CarbonProbe.open(params);
             case "carbon.observe": return CarbonProbe.observe();
             case "carbon.action": return CarbonProbe.action(params);
-            case "controlling.open": return ControllingProbe.open();
+            case "controlling.open": return ControllingProbe.open(params);
             case "controlling.observe": return ControllingProbe.observe();
             case "controlling.ui": return ControllingProbe.ui(params);
+            case "probe.integrations":
+                Class<?> integrations = NativeAccess.type("com.starskyxiii.polyglottooltip.legacy.integration.Integrations");
+                Object installed = NativeAccess.get(integrations, "installed");
+                JsonObject health = new JsonObject();
+                health.add("active", gson.toJsonTree(NativeAccess.call(installed, "active")));
+                JsonArray expected = new JsonArray();
+                for (Object entry : (List<?>) NativeAccess.call(integrations, "known")) {
+                    String mod = (String) NativeAccess.get(entry, "modid");
+                    if (mod == null || Loader.isModLoaded(mod)) expected.add((String) NativeAccess.get(entry, "id"));
+                }
+                health.add("expected", expected);
+                return health;
             case "jei.search": return RecipeProbe.search(params);
             case "jei.observe": return RecipeProbe.observe();
             case "jei.hide": return RecipeProbe.hide(params);

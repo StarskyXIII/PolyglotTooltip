@@ -17,8 +17,18 @@ public final class ControllingProbe {
     private static final String TYPE = "us.getfluxed.controlsearch.client.gui.GuiNewControls";
     private static final Map<KeyBinding, Binding> saved = new LinkedHashMap<>();
     private ControllingProbe() { }
-    public static JsonObject open() throws Exception {
-        Minecraft client = Minecraft.func_71410_x(); client.func_147108_a((GuiScreen) NativeAccess.create(TYPE, null, client.field_71474_y)); return observe();
+    private static final String EMT = "io.enderdev.endermodpacktweaks.features.keybinds.GuiNewControls";
+    public static JsonObject open(JsonObject params) throws Exception {
+        Minecraft client = Minecraft.func_71410_x();
+        if (!params.has("provider")) {
+            client.func_147108_a((GuiScreen) NativeAccess.create(TYPE, null, client.field_71474_y));
+        } else {
+            String expected = params.get("provider").getAsString().equals("endermodpacktweaks") ? EMT : TYPE;
+            client.func_147108_a(new net.minecraft.client.gui.GuiControls(null, client.field_71474_y));
+            if (!NativeAccess.type(expected).isInstance(client.field_71462_r))
+                throw new IllegalStateException("Expected the installed controls screen " + expected);
+        }
+        return observe();
     }
     public static JsonObject ui(JsonObject params) throws Exception {
         GuiScreen screen = current();
@@ -66,6 +76,12 @@ public final class ControllingProbe {
         }
         return result;
     }
-    private static GuiScreen current() { GuiScreen screen = Minecraft.func_71410_x().field_71462_r; if (screen == null || !screen.getClass().getName().equals(TYPE)) throw new IllegalStateException("No native controlling screen"); return screen; }
+    private static GuiScreen current() {
+        GuiScreen screen = Minecraft.func_71410_x().field_71462_r;
+        for (Class<?> type = screen == null ? null : screen.getClass(); type != null; type = type.getSuperclass()) {
+            if (type.getName().equals(TYPE) || type.getName().equals(EMT)) return screen;
+        }
+        throw new IllegalStateException("No native controls search screen");
+    }
     private static final class Binding { final int code; final KeyModifier modifier; Binding(KeyBinding value) { code = value.func_151463_i(); modifier = value.getKeyModifier(); } }
 }

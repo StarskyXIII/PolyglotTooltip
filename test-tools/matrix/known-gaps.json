@@ -1,0 +1,9 @@
+{
+  "spark": {
+    "reason": "The profiler has no translated HUD, terminal, key search or container surface."
+  },
+  "io/enderdev/endermodpacktweaks/features/keybinds/NoCtrlIntegration": {
+    "unlessLoaded": "noctrl",
+    "reason": "The optional NoCtrl screen requires NoCtrl. EMT opens its own GuiNewControls when NoCtrl is absent."
+  }
+}

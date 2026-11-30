@@ -94,6 +94,7 @@ renamer.enableMixinRefmaps {
     config 'polyglottooltip.notenoughenergistics.mixins.json'
     config 'polyglottooltip.ae2fc.mixins.json'
     config 'polyglottooltip.controlling.mixins.json'
+    config 'polyglottooltip.endermodpacktweaks.mixins.json'
     config 'polyglottooltip.projecte.mixins.json'
     config 'polyglottooltip.integratedterminals.mixins.json'
     config 'polyglottooltip.modularui.mixins.json'

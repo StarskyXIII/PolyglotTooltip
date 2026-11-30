@@ -1,0 +1,67 @@
+{
+  "nomiceu": {
+    "instance": "PT-Matrix-NomiCEu",
+    "expectedMods": [
+      "theoneprobe",
+      "jei",
+      "appliedenergistics2",
+      "controlling",
+      "modularui",
+      "gregtech",
+      "betterp2p",
+      "wct",
+      "storagedrawers"
+    ],
+    "extraModes": [
+      "hei-low-memory"
+    ],
+    "container": {
+      "item": "gregtech:machine",
+      "metadata": 1589,
+      "fluid": "oxygen",
+      "fluidName": "Oxygen Gas",
+      "name": "Quantum Tank V"
+    },
+    "expectedIntegrations": [
+      "top",
+      "jei",
+      "ae2",
+      "controlling",
+      "modularui",
+      "gtceu",
+      "betterp2p"
+    ]
+  },
+  "dj2": {
+    "instance": "PT-Matrix-DJ2",
+    "expectedMods": [
+      "waila",
+      "jei",
+      "appliedenergistics2",
+      "endermodpacktweaks",
+      "extracells",
+      "projecte",
+      "betterp2p",
+      "thaumicenergistics",
+      "thermalexpansion",
+      "storagedrawers"
+    ],
+    "extraModes": [],
+    "container": {
+      "item": "thermalexpansion:tank",
+      "metadata": 0,
+      "fluid": "lava",
+      "fluidName": "Lava"
+    },
+    "expectedIntegrations": [
+      "hwyla",
+      "jei",
+      "ae2",
+      "endermodpacktweaks",
+      "extracells",
+      "projecte",
+      "betterp2p",
+      "thaumicenergistics"
+    ]
+  }
+}

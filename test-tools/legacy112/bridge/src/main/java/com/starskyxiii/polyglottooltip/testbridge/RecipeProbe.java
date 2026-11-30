@@ -27,10 +27,14 @@ public final class RecipeProbe {
         String query = params.get("query").getAsString();
         if (query.length() > 1024) throw new IllegalArgumentException("Query too long");
         Internal.getIngredientFilter().setFilterText(query);
-        return observe();
+        return observe(params);
     }
 
     public static JsonObject observe() throws Exception {
+        return observe(new JsonObject());
+    }
+
+    private static JsonObject observe(JsonObject params) throws Exception {
         IngredientFilter filter = Internal.getIngredientFilter();
         if (filter == null) throw new IllegalStateException("Recipe filter not ready");
         JsonObject result = new JsonObject();
@@ -68,7 +72,13 @@ public final class RecipeProbe {
                 row.addProperty("nbt", String.valueOf(stack.func_77978_p()));
             } else if (ingredient instanceof FluidStack) row.addProperty("id", ((FluidStack) ingredient).getFluid().getName());
             digest.update(row.toString().getBytes(StandardCharsets.UTF_8));
-            if (rows.size() < 500) rows.add(row);
+            if (ingredient instanceof net.minecraft.enchantment.EnchantmentData) {
+                net.minecraft.enchantment.EnchantmentData data = (net.minecraft.enchantment.EnchantmentData) ingredient;
+                row.addProperty("id", "minecraft:enchanted_book");
+                row.addProperty("enchantment", String.valueOf(data.field_76302_b.getRegistryName()));
+            }
+            if (rows.size() < 500 && (!params.has("filterId") || (row.has("id")
+                    && row.get("id").getAsString().startsWith(params.get("filterId").getAsString())))) rows.add(row);
         }
         result.add("rows", rows);
         StringBuilder hash = new StringBuilder();
