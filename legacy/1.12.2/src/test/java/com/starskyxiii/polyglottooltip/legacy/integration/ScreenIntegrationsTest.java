@@ -20,6 +20,7 @@ public class ScreenIntegrationsTest {
 
     static {
         MODIDS.put("controlling", "controlling");
+        MODIDS.put("endermodpacktweaks", "endermodpacktweaks");
         MODIDS.put("projecte", "projecte");
         MODIDS.put("integratedterminals", "integratedterminals");
         MODIDS.put("modularui", "modularui");
@@ -69,6 +70,12 @@ public class ScreenIntegrationsTest {
         assertTrue(none.disabled().isEmpty());
         Integrations expert = start(modid -> modid.equals("controlling"), id -> true);
         assertEquals(Collections.singletonList("controlling"), expert.active());
+        Integrations dj2 = start(modid -> modid.equals("endermodpacktweaks"), id -> true);
+        assertEquals(Collections.singletonList("endermodpacktweaks"), dj2.active());
+        Integrations disabled = start(modid -> true, id -> !id.equals("endermodpacktweaks"));
+        assertTrue(disabled.active().contains("controlling"));
+        assertEquals(Collections.singletonList("endermodpacktweaks (turned off in the config)"), disabled.disabled());
+        assertTrue(warnings.isEmpty());
     }
 
     @Test

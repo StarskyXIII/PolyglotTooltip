@@ -18,7 +18,7 @@ import com.starskyxiii.polyglottooltip.legacy.integration.ae2.Ae2Integration;
 import com.starskyxiii.polyglottooltip.legacy.integration.ae2fc.Ae2FluidCraftingIntegration;
 import com.starskyxiii.polyglottooltip.legacy.integration.betterp2p.BetterP2PIntegration;
 import com.starskyxiii.polyglottooltip.legacy.integration.carbonconfig.CarbonConfigIntegration;
-import com.starskyxiii.polyglottooltip.legacy.integration.controlling.ControllingIntegration;
+import com.starskyxiii.polyglottooltip.legacy.integration.controlling.ControllingSearch;
 import com.starskyxiii.polyglottooltip.legacy.integration.extracells.ExtraCellsIntegration;
 import com.starskyxiii.polyglottooltip.legacy.integration.generic.GenericIntegration;
 import com.starskyxiii.polyglottooltip.legacy.integration.gtceu.GregTechIntegration;
@@ -69,7 +69,8 @@ public final class Integrations {
             new Entry(NotEnoughEnergisticsIntegration.ID, NotEnoughEnergisticsIntegration.MODID,
                     NotEnoughEnergisticsIntegration::new),
             new Entry(Ae2FluidCraftingIntegration.ID, Ae2FluidCraftingIntegration.MODID, Ae2FluidCraftingIntegration::new),
-            new Entry(ControllingIntegration.ID, ControllingIntegration.MODID, ControllingIntegration::new),
+            ControllingSearch.CONTROLLING.entry(),
+            ControllingSearch.ENDER_MODPACK_TWEAKS.entry(),
             new Entry(ProjectEIntegration.ID, ProjectEIntegration.MODID, ProjectEIntegration::new),
             new Entry(IntegratedTerminalsIntegration.ID, IntegratedTerminalsIntegration.MODID,
                     IntegratedTerminalsIntegration::new),

@@ -5,10 +5,40 @@ import static org.junit.Assert.assertTrue;
 
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
 import org.junit.Test;
 
+import com.starskyxiii.polyglottooltip.legacy.integration.Integrations;
+
 public class ControllingSearchTest {
+    @Test
+    public void emtAloneSearchesSecondaryBindingAndCategoryNamesInBothScripts() {
+        Map<String, List<String>> names = new HashMap<>();
+        names.put("key.jump", Collections.singletonList("跳躍"));
+        names.put("key.categories.movement", Collections.singletonList("移動"));
+        ControllingSearch emt = new ControllingSearch("endermodpacktweaks", (key, shown) -> names.get(key));
+        ControllingSearch controlling = new ControllingSearch("controlling", (key, shown) -> names.get(key));
+        Integrations integrations = new Integrations(Arrays.asList(controlling.entry(), emt.entry()),
+                "endermodpacktweaks"::equals, id -> true, (message, error) -> { throw new AssertionError(message, error); });
+        integrations.start();
+        assertEquals(Collections.singletonList("endermodpacktweaks"), integrations.active());
+        assertEquals("Jump\n跳躍\n跳跃", emt.searchText("key.jump", "Jump"));
+        assertEquals("Movement\n移動\n移动", emt.searchText("key.categories.movement", "Movement"));
+        assertEquals("Jump", controlling.searchText("key.jump", "Jump"));
+    }
+
+    @Test
+    public void disablingEmtKeepsItsOriginalText() {
+        ControllingSearch emt = new ControllingSearch("endermodpacktweaks", (key, shown) -> Collections.singletonList("跳躍"));
+        Integrations integrations = new Integrations(Collections.singletonList(emt.entry()), id -> true, id -> false,
+                (message, error) -> { throw new AssertionError(message, error); });
+        integrations.start();
+        assertEquals("Jump", emt.searchText("key.jump", "Jump"));
+    }
+
     @Test
     public void searchTextAddsTheSecondaryNameAfterTheShownName() {
         assertEquals("跳跃\njump", ControllingSearch.text("跳跃", Collections.singletonList("Jump"), false));
@@ -30,6 +60,6 @@ public class ControllingSearchTest {
 
     @Test
     public void withoutAKeyTheShownNameIsKept() {
-        assertEquals("跳跃", ControllingSearch.searchText(null, "跳跃"));
+        assertEquals("跳跃", ControllingSearch.CONTROLLING.searchText(null, "跳跃"));
     }
 }
