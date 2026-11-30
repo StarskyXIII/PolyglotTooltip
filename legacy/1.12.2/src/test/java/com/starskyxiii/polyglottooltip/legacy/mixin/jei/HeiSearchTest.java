@@ -15,11 +15,13 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Predicate;
 
 import org.junit.AfterClass;
 import org.junit.BeforeClass;
 import org.junit.Test;
 
+import com.starskyxiii.polyglottooltip.legacy.integration.jei.HeiFilterToken;
 import com.starskyxiii.polyglottooltip.legacy.integration.jei.JeiEnchantmentSearchTest;
 import com.starskyxiii.polyglottooltip.legacy.integration.jei.HeiSecondaryIndex;
 import com.starskyxiii.polyglottooltip.legacy.integration.jei.JeiSearch;
@@ -45,9 +47,11 @@ public class HeiSearchTest {
 
     @Test
     public void lowMemoryMixinStaticMethodsArePrivate() {
-        for (Method method : HeiLowMemorySearchMixin.class.getDeclaredMethods()) {
-            if (Modifier.isStatic(method.getModifiers())) {
-                assertTrue(method.toString(), Modifier.isPrivate(method.getModifiers()));
+        for (Class<?> mixin : new Class<?>[] {HeiLowMemorySearchMixin.class, HeiSearchTokenMixin.class}) {
+            for (Method method : mixin.getDeclaredMethods()) {
+                if (Modifier.isStatic(method.getModifiers())) {
+                    assertTrue(method.toString(), Modifier.isPrivate(method.getModifiers()));
+                }
             }
         }
     }
@@ -59,12 +63,24 @@ public class HeiSearchTest {
         search.add(book);
         boolean nativeResult = search.getSearchResults(new TokenInfo("book", PrefixInfo.NO_PREFIX)).contains(book);
         assertFalse(nativeResult);
-        assertTrue(JeiSearch.matchesLowMemory(nativeResult, "book", true, book));
-        assertTrue(JeiSearch.matchesLowMemory(false, "silk touch", true, book));
+        Predicate<IIngredientListElement<?>> miss = element -> nativeResult;
+        TokenInfo bookToken = HeiFilterToken.fromParsed(TokenInfo.parseRawToken("book"));
+        assertTrue(HeiFilterToken.filter(bookToken, miss).test(book));
+        TokenInfo silk = HeiFilterToken.fromParsed(TokenInfo.parseRawToken("silk touch"));
+        assertTrue(HeiFilterToken.filter(silk, miss).test(book));
         IIngredientListElement<?> hidden = element(silkTouch(), "絲綢之觸", false);
-        assertFalse(JeiSearch.matchesLowMemory(false, "book", true, hidden));
-        assertFalse(JeiSearch.matchesLowMemory(false, "book", false, book));
-        assertTrue(JeiSearch.matchesLowMemory(true, "minecraft", false, book));
+        assertFalse(HeiFilterToken.filter(bookToken, miss).test(hidden));
+        TokenInfo prefixed = new TokenInfo("book", PrefixInfo.get('@'));
+        assertSame(miss, HeiFilterToken.filter(HeiFilterToken.fromParsed(prefixed), miss));
+        assertTrue(HeiFilterToken.filter(bookToken, element -> true).test(hidden));
+    }
+
+    @Test
+    public void registryLookupKeepsItsNativePredicateEvenWithTheSameText() {
+        Predicate<IIngredientListElement<?>> miss = element -> false;
+        TokenInfo lookup = new TokenInfo("book", PrefixInfo.NO_PREFIX);
+        assertSame(miss, HeiFilterToken.filter(lookup, miss));
+        assertSame(miss, HeiFilterToken.filter(HeiFilterToken.fromParsed(new TokenInfo("", PrefixInfo.NO_PREFIX)), miss));
     }
 
     @Test

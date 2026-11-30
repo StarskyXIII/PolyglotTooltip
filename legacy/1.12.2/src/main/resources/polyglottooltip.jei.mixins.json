@@ -5,6 +5,6 @@
   "plugin": "com.starskyxiii.polyglottooltip.legacy.mixin.jei.JeiMixinPlugin",
   "refmap": "polyglottooltip.legacy.refmap.json",
   "compatibilityLevel": "JAVA_8",
-  "mixins": ["JeiFilterMixin", "HeiFilterMixin", "HeiLowMemorySearchMixin", "HeiElementSearchAccessor", "HeiPrefixedSearchableMixin", "JeiTooltipStringsMixin", "JeiFluidTooltipMixin"],
+  "mixins": ["JeiFilterMixin", "HeiFilterMixin", "HeiLowMemorySearchMixin", "HeiSearchTokenMixin", "HeiElementSearchAccessor", "HeiPrefixedSearchableMixin", "JeiTooltipStringsMixin", "JeiFluidTooltipMixin"],
   "injectors": {"defaultRequire": 0}
 }

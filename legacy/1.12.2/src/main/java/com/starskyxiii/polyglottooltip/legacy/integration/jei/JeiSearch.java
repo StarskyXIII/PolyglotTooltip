@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.BiConsumer;
 import java.util.function.ObjIntConsumer;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 import com.starskyxiii.polyglottooltip.legacy.Config;
@@ -135,20 +136,22 @@ public final class JeiSearch {
         return names;
     }
 
-    public static boolean matchesLowMemory(boolean nativeMatch, String query, boolean unprefixed,
-                                          IIngredientListElement<?> element) {
-        return nativeMatch || unprefixed && element.isVisible() && matchesLowMemory(query, element);
-    }
-
-    public static boolean matchesLowMemory(String query, Object element) {
+    static Predicate<IIngredientListElement<?>> lowMemoryFilter(String query,
+                                                               Predicate<IIngredientListElement<?>> nativeFilter) {
         IntegrationGuard active = guard;
-        if (active != null && active.active()) {
+        if (active == null || !active.active() || SecondaryLanguages.dictionaries().isEmpty()) {
+            return nativeFilter;
+        }
+        return nativeFilter.or(element -> {
+            if (!element.isVisible()) {
+                return false;
+            }
             for (String token : tokens(active, element)) {
                 if (token.contains(query)) {
                     return true;
                 }
             }
-        }
-        return false;
+            return false;
+        });
     }
 }
