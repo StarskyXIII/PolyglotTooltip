@@ -14,9 +14,8 @@ import mezz.jei.search.PrefixInfo;
 @Mixin(targets = "mezz.jei.search.ElementSearchLowMem", remap = false)
 public abstract class HeiLowMemorySearchMixin {
     @ModifyReturnValue(method = "matches", at = @At("RETURN"), require = 0)
-    static boolean polyglot$matchName(boolean matched, String token, PrefixInfo prefix,
-                                      IIngredientListElement<?> element) {
-        return matched || prefix == PrefixInfo.NO_PREFIX && element.isVisible()
-                && JeiSearch.matchesLowMemory(token, element);
+    private static boolean polyglot$matchName(boolean matched, String token, PrefixInfo prefix,
+                                              IIngredientListElement<?> element) {
+        return JeiSearch.matchesLowMemory(matched, token, prefix == PrefixInfo.NO_PREFIX, element);
     }
 }

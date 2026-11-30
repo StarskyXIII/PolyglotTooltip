@@ -135,6 +135,11 @@ public final class JeiSearch {
         return names;
     }
 
+    public static boolean matchesLowMemory(boolean nativeMatch, String query, boolean unprefixed,
+                                          IIngredientListElement<?> element) {
+        return nativeMatch || unprefixed && element.isVisible() && matchesLowMemory(query, element);
+    }
+
     public static boolean matchesLowMemory(String query, Object element) {
         IntegrationGuard active = guard;
         if (active != null && active.active()) {

@@ -8,6 +8,8 @@ import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.Map;
@@ -42,18 +44,27 @@ public class HeiSearchTest {
     }
 
     @Test
+    public void lowMemoryMixinStaticMethodsArePrivate() {
+        for (Method method : HeiLowMemorySearchMixin.class.getDeclaredMethods()) {
+            if (Modifier.isStatic(method.getModifiers())) {
+                assertTrue(method.toString(), Modifier.isPrivate(method.getModifiers()));
+            }
+        }
+    }
+
+    @Test
     public void lowMemoryMatchesOnlyVisibleUnprefixedSecondaryNames() {
         ElementSearchLowMem search = new ElementSearchLowMem();
         IIngredientListElement<?> book = element(silkTouch(), "絲綢之觸", true);
         search.add(book);
         boolean nativeResult = search.getSearchResults(new TokenInfo("book", PrefixInfo.NO_PREFIX)).contains(book);
         assertFalse(nativeResult);
-        assertTrue(HeiLowMemorySearchMixin.polyglot$matchName(nativeResult, "book", PrefixInfo.NO_PREFIX, book));
-        assertTrue(HeiLowMemorySearchMixin.polyglot$matchName(false, "silk touch", PrefixInfo.NO_PREFIX, book));
+        assertTrue(JeiSearch.matchesLowMemory(nativeResult, "book", true, book));
+        assertTrue(JeiSearch.matchesLowMemory(false, "silk touch", true, book));
         IIngredientListElement<?> hidden = element(silkTouch(), "絲綢之觸", false);
-        assertFalse(HeiLowMemorySearchMixin.polyglot$matchName(false, "book", PrefixInfo.NO_PREFIX, hidden));
-        assertFalse(HeiLowMemorySearchMixin.polyglot$matchName(false, "book", PrefixInfo.get('@'), book));
-        assertTrue(HeiLowMemorySearchMixin.polyglot$matchName(true, "minecraft", PrefixInfo.get('@'), book));
+        assertFalse(JeiSearch.matchesLowMemory(false, "book", true, hidden));
+        assertFalse(JeiSearch.matchesLowMemory(false, "book", false, book));
+        assertTrue(JeiSearch.matchesLowMemory(true, "minecraft", false, book));
     }
 
     @Test
