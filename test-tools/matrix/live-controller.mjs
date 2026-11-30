@@ -39,6 +39,10 @@ async function waitFor(test, deadlineMs, label) {
     try { state = await call('status', {}, 15000); } catch { await pause(2000); continue; }
     sameOwned(state, config, owner);
     if (test(state)) return state;
+    if (state.screen?.endsWith('.GuiDisconnected')) {
+      await record('disconnected-' + Date.now(), {label, screen: state.screen, world: state.world, ticks: state.ticks});
+      throw new Error(label + ': integrated server disconnected the client');
+    }
     await pause(1000);
   }
   throw new Error(label + ' deadline: ' + JSON.stringify(state && state.screen));
