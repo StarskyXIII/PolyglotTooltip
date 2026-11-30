@@ -30,6 +30,11 @@ public final class NamesIntegration implements Integration {
     public static final String RELIQUARY_ID = "names-reliquary";
     public static final String RELIQUARY_MODID = "xreliquary";
 
+    public static final String LIBVULPES_ID = "names-libvulpes";
+    public static final String LIBVULPES_MODID = "libvulpes";
+    public static final String DME_ID = "names-deepmobevolution";
+    public static final String DME_MODID = "deepmoblearning";
+
     private final String id;
     private final String modid;
     private final List<SpecialItemNameResolver> resolvers;
@@ -87,6 +92,14 @@ public final class NamesIntegration implements Integration {
 
     public static NamesIntegration reliquary(IntegrationGuard guard) {
         return new NamesIntegration(RELIQUARY_ID, RELIQUARY_MODID, new ReliquaryNameResolver(guard));
+    }
+
+    public static NamesIntegration libVulpes(IntegrationGuard guard) {
+        return new NamesIntegration(LIBVULPES_ID, LIBVULPES_MODID, new LibVulpesNameResolver(guard));
+    }
+
+    public static NamesIntegration deepMobEvolution(IntegrationGuard guard) {
+        return new NamesIntegration(DME_ID, DME_MODID, new DeepMobEvolutionNameResolver(guard));
     }
 
     public static NamesIntegration potion(IntegrationGuard guard) {

@@ -14,7 +14,8 @@ import org.junit.Test;
 public class NameIntegrationsTest {
     private static final List<String> IDS = Arrays.asList(
             "names-potion", "names-forestry", "names-ic2", "names-microblock", "names-extracells",
-            "names-tconstruct", "names-chiselsandbits", "names-guideapi", "names-reliquary");
+            "names-tconstruct", "names-chiselsandbits", "names-guideapi", "names-reliquary",
+            "names-libvulpes", "names-deepmobevolution");
 
     private static final List<String> REFLECTIVE = Arrays.asList("microblockcbe", "tconstruct", "chiselsandbits");
 
@@ -42,7 +43,7 @@ public class NameIntegrationsTest {
         List<String> expected = Arrays.asList("names-potion=null", "names-forestry=forestry", "names-ic2=ic2",
                 "names-microblock=microblockcbe", "names-extracells=extracells", "names-tconstruct=tconstruct",
                 "names-ae2=appliedenergistics2", "names-chiselsandbits=chiselsandbits", "names-guideapi=guideapi",
-                "names-reliquary=xreliquary");
+                "names-reliquary=xreliquary", "names-libvulpes=libvulpes", "names-deepmobevolution=deepmoblearning");
         for (String entry : expected) {
             assertTrue(entry, modids.contains(entry));
             assertTrue(entry, modids.indexOf(entry) < modids.indexOf("generic-bare-key=null"));
@@ -64,7 +65,7 @@ public class NameIntegrationsTest {
     public void startsTheModResolversWithoutTheirModClassesOnTheClasspath() {
         Integrations integrations = start(modid -> !REFLECTIVE.contains(modid), id -> true);
         assertEquals(Arrays.asList("names-potion", "names-forestry", "names-ic2", "names-extracells", "names-guideapi",
-                "names-reliquary"), integrations.active());
+                "names-reliquary", "names-libvulpes", "names-deepmobevolution"), integrations.active());
         assertTrue(warnings.isEmpty());
     }
 
@@ -92,7 +93,7 @@ public class NameIntegrationsTest {
     public void turningOneOffLeavesTheOthersRunning() {
         Integrations integrations = start(modid -> !REFLECTIVE.contains(modid), id -> !id.equals("names-ic2"));
         assertEquals(Arrays.asList("names-potion", "names-forestry", "names-extracells", "names-guideapi",
-                "names-reliquary"), integrations.active());
+                "names-reliquary", "names-libvulpes", "names-deepmobevolution"), integrations.active());
         assertEquals(Collections.singletonList("names-ic2 (turned off in the config)"), integrations.disabled());
     }
 }
