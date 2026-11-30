@@ -128,11 +128,14 @@ def run_pack(key, mode, folder, args):
     products = sorted(path for path in mods.glob('polyglottooltip-*.jar') if path.suffix == '.jar')
     assert len(products) <= 1, 'more than one product jar in ' + str(mods)
     assert not (mods / CANDIDATE).exists(), 'a candidate jar is already installed'
-    assert not list(mods.glob('polyglot-devbridge-*.jar')), 'a bridge jar is already installed'
+    existing_bridges = list(mods.glob('polyglot-devbridge-*.jar'))
+    if existing_bridges and existing_bridges != [mods / BRIDGE.name]:
+        raise ValueError('Unexpected bridge installation: ' + str(existing_bridges))
+    old_bridge_sha = sha(existing_bridges[0]) if existing_bridges else None
     assert not list(mods.glob('*' + HIDDEN)), 'a hidden product jar is already present; restore it first'
     settings = game / 'polyglot-devbridge.properties'
     assert not settings.exists(), 'polyglot-devbridge.properties already exists'
-    assert not [name for name in listing(game / 'saves') if name.startswith('pt112-')], 'a pt112 world is already present'
+    original_worlds = listing(game / 'saves')
     jar = Path(args.jar)
     assert jar.is_file(), 'candidate jar missing: ' + str(jar)
     assert BRIDGE.is_file(), 'bridge jar missing: ' + str(BRIDGE)
@@ -143,11 +146,13 @@ def run_pack(key, mode, folder, args):
     bridge_target = mods / BRIDGE.name
     nonce = str(uuid.uuid4())
     world = 'pt112-core-' + attempt
+    assert world not in original_worlds, 'matrix world name already in use'
     languages = languages_of(game)
     started = time.time()
     crashes_before = listing(game / 'crash-reports')
     shots_before = listing(game / 'screenshots')
     hidden = None
+    hidden_bridge = None
     code = None
     crash = None
     before = tree(game / 'config')
@@ -165,6 +170,10 @@ def run_pack(key, mode, folder, args):
         if products:
             hidden = products[0].with_name(products[0].name + HIDDEN)
             products[0].rename(hidden)
+        if existing_bridges:
+            backup_bridge = bridge_target.with_name(bridge_target.name + HIDDEN)
+            bridge_target.rename(backup_bridge)
+            hidden_bridge = backup_bridge
         shutil.copy2(jar, candidate)
         shutil.copy2(BRIDGE, bridge_target)
         overrides = dict(jeiTooltipSearch=replace_option(game / 'config/jei/jei.cfg', 'tooltipSearchMode', 'REQUIRE_PREFIX'),
@@ -231,7 +240,9 @@ def run_pack(key, mode, folder, args):
     finally:
         alive = bool(processes(instance))
         if settings.exists() and not alive: settings.unlink()
-        if bridge_target.is_file() and not alive: bridge_target.unlink()
+        if not alive and (not existing_bridges or hidden_bridge is not None):
+            if bridge_target.is_file(): bridge_target.unlink()
+            if hidden_bridge is not None: hidden_bridge.rename(bridge_target)
         if candidate.is_file() and not alive: candidate.unlink()
         restored = None
         if hidden is not None and hidden.is_file() and not alive:
@@ -270,12 +281,13 @@ def run_pack(key, mode, folder, args):
         if save.is_dir() and not alive:
             shutil.rmtree(save, ignore_errors=True)
             removed_world = not save.exists()
-        left = dict(java=processes(instance), bridge=[path.name for path in mods.glob('polyglot-devbridge*.jar')],
+        left = dict(java=processes(instance), bridge=[path.name for path in mods.glob('polyglot-devbridge*.jar') if path not in existing_bridges],
                     candidate=candidate.exists(), hidden=[path.name for path in mods.glob('*' + HIDDEN)],
-                    properties=settings.exists(), worlds=[name for name in listing(game / 'saves') if name.startswith('pt112-')],
+                    properties=settings.exists(), worlds=[name for name in listing(game / 'saves') if name.startswith('pt112-') and name not in original_worlds],
                     products=[path.name for path in mods.glob('polyglottooltip-*.jar')])
         clean = (not left['java'] and not left['bridge'] and not left['candidate'] and not left['hidden'] and not left['properties']
-                 and not left['worlds'] and (configs or {}).get('restored') and (hidden is None or restored))
+                 and (not old_bridge_sha or (bridge_target.is_file() and sha(bridge_target) == old_bridge_sha))
+                 and original_worlds.issubset(listing(game / 'saves')) and not left['worlds'] and (configs or {}).get('restored') and (hidden is None or restored))
         write(run / 'restoration.json', dict(at=now(), productRestored=restored, configs=configs, worldRemoved=removed_world,
                                              screenshots=shots, left=left, clean=bool(clean), controllerExit=code))
     log = run / 'latest.log'
