@@ -211,6 +211,33 @@ async function why(label, languages) {
   return parsed;
 }
 
+function topLayout(capture) {
+  const {text: draws, x, y, width, height} = capture.matched;
+  return {draws, x, y, width, height};
+}
+
+async function nativeTop(target, title) {
+  await call('hud.settings', {modName: true, timeout: 100, nativeTop: true});
+  try {
+    const capture = await call('hud.capture', {kind: 'top', text: title, name: `pt112-native-${target}-${Date.now()}.png`});
+    return topLayout(capture);
+  } finally {
+    await call('hud.settings', {modName: true, timeout: 100, nativeTop: false});
+  }
+}
+
+// Compare the same target, position and TOP settings with the product integration briefly disabled.
+function inlineTop(layout, native, primary, suffix, mod) {
+  const title = native.draws.find(draw => plain(draw.text) === primary);
+  if (!title) return false;
+  const appended = title.text.replace(/(?:§r)+$/i, '') + suffix;
+  return layout.height === native.height && layout.draws.length === native.draws.length
+    && layout.draws.some(draw => draw.y === title.y && draw.x + draw.width <= layout.x + layout.width
+      && draw.text.replace(/(?:§r)+$/i, '') === appended && draw.width > title.width)
+    && (!mod || native.draws.some(line => plain(line.text) === mod && layout.draws.some(draw =>
+      draw.text === line.text && draw.y === line.y && draw.y > title.y)));
+}
+
 async function hudCheck(state, keys, current) {
   const kinds = [...(hasMod(state, 'theoneprobe') ? ['top'] : []), ...(hasMod(state, 'waila') ? ['waila'] : [])];
   const result = {kinds, checks: []};
@@ -219,7 +246,8 @@ async function hudCheck(state, keys, current) {
     result.settings = await call('hud.settings', {modName: true, timeout: 100});
     // Generate and populate the arena chunks first: populators such as Underground Biomes replace stone placed earlier.
     await call('world.command', {command: '/tp @p 48 5 3'});
-    await call('wait.ticks', {ticks: 100});
+    // Let the preceding diagnostic chat fade before taking the screenshots.
+    await call('wait.ticks', {ticks: 220});
     await call('hud.world', {prepare: true, target: 'stone'});
     await call('wait.ticks', {ticks: 25});
     for (const [target, title, dictionary] of Object.entries(keys).map(([target, row]) => [target, row.standard, row.dictionary])) {
@@ -233,27 +261,35 @@ async function hudCheck(state, keys, current) {
           row.path = observed.path;
           row.draws = observed.matched?.text || [];
           row.text = (observed.matched?.text || []).map(entry => plain(entry.text));
-          row.pass = expected.length > 0 && row.text.includes(plain(title)) && expected.every(name => row.text.includes(name));
-          if (kind === 'top' && target === 'stone') {
-            const y = name => row.draws.find(draw => plain(draw.text) === name)?.y;
-            row.pass &&= expected.every(name => y(plain(title)) < y(name) && y(name) < y('Minecraft'));
+          if (kind === 'top') {
+            row.layout = topLayout(observed);
+            row.native = await nativeTop(target, title);
+            row.pass = expected.length > 0 && inlineTop(row.layout, row.native, plain(title),
+              ' (' + expected.join(' / ') + ')', 'Minecraft');
+          } else {
+            row.pass = expected.length > 0 && row.text.includes(plain(title)) && expected.every(name => row.text.includes(name));
           }
         } catch (error) { row.error = String(error.message || error); row.pass = false; }
         result.checks.push(row);
       }
     }
-    if (hasMod(state, 'gregtech') && kinds.includes('top')) {
+    if (config.pack === 'nomiceu' && kinds.includes('top')) {
       await call('world.command', {command: '/setblock 54 4 0 gregtech:machine 0 replace {MetaId:"gregtech:quantum_tank.uhv",MetaTileEntity:{FluidInventory:{FluidName:"oxygen",Amount:1000}}}'});
       const aim = await call('hud.world', {target: 'furnace'});
       await call('wait.ticks', {ticks: 30});
       try {
         const capture = await call('hud.capture', {kind: 'top', name: 'pt112-tank-' + Date.now() + '.png', text: 'Quantum Tank V'});
-        result.tank = {aim, draws: capture.matched.text, tree: capture.matched.tree, path: capture.path};
+        const native = await nativeTop('tank', '量子缸 V');
+        const layout = topLayout(capture);
+        result.tank = {aim, draws: layout.draws, layout, native, tree: capture.matched.tree, path: capture.path,
+          pass: inlineTop(layout, native, '量子缸 V', ' (Quantum Tank V)', 'GregTech')
+            && inlineTop(layout, native, 'Tank: 气态氧', ' (Oxygen Gas)')};
       } catch (error) { result.tank = {aim, error: String(error.message || error)}; }
     }
   } catch (error) { result.error = String(error.message || error); }
   finally { result.restored = await call('hud.settings', {restore: true}).catch(error => String(error.message || error)); }
-  result.pass = !result.error && result.checks.length === kinds.length * 3 && result.checks.every(row => row.pass);
+  result.pass = !result.error && result.checks.length === kinds.length * 3 && result.checks.every(row => row.pass)
+    && (config.pack !== 'nomiceu' || result.tank?.pass === true);
   return result;
 }
 

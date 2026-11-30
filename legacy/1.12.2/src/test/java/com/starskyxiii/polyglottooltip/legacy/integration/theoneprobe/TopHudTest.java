@@ -16,7 +16,6 @@ import org.objectweb.asm.commons.ClassRemapper;
 import org.objectweb.asm.commons.SimpleRemapper;
 
 import com.starskyxiii.polyglottooltip.legacy.integration.IntegrationGuard;
-import com.starskyxiii.polyglottooltip.legacy.integration.hud.HudLines;
 import com.starskyxiii.polyglottooltip.legacy.minecraft.SecondaryNames;
 import com.starskyxiii.polyglottooltip.legacy.mixin.theoneprobe.AbstractElementPanelAccessor;
 
@@ -35,6 +34,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.text.ITextComponent;
 import net.minecraft.util.text.TextComponentString;
+import net.minecraft.util.text.TextFormatting;
 import net.minecraftforge.fluids.Fluid;
 import net.minecraftforge.fluids.FluidRegistry;
 
@@ -48,7 +48,7 @@ public class TopHudTest {
     }
 
     @Test
-    public void titleColumnInsertsBeforeModNameAndRestoresTheSameElements() throws Exception {
+    public void titleColumnKeepsItsNativeHeightAndModNamePosition() throws Exception {
         ProbeInfo info = new ProbeInfo();
         Row row = new Row();
         Column column = new Column();
@@ -57,31 +57,29 @@ public class TopHudTest {
         column.element(title).element(mod);
         row.element(new ElementText("icon")).element(column);
         info.element(row);
-        TopElements edits = new TopElements(">");
+        TopElements edits = new TopElements();
         edits.header(info.getElements(), STONE);
-        assertEquals(">Stone", text(column.children().get(1)));
-        assertSame(mod, column.children().get(2));
+        assertEquals("Primary (Stone)", text(column.children().get(0)));
+        assertSame(mod, column.children().get(1));
+        assertEquals(2, column.children().size());
         edits.undo();
         assertEquals(Arrays.asList(title, mod), column.children());
         assertSame(row, info.getElements().get(0));
     }
 
     @Test
-    public void inlineTitleIsWrappedOnlyDuringRender() throws Exception {
+    public void inlineTitleKeepsItsOriginalRow() throws Exception {
         ProbeInfo info = new ProbeInfo();
         Row row = new Row();
         IElement icon = new ElementText("icon");
         IElement title = new ElementText("Primary");
         row.element(icon).element(title);
         info.element(row);
-        TopElements edits = new TopElements("");
+        TopElements edits = new TopElements();
         edits.header(info.getElements(), STONE);
-        ElementVertical wrapper = (ElementVertical) row.children().get(1);
-        Field field = AbstractElementPanel.class.getDeclaredField("children");
-        field.setAccessible(true);
-        List<?> lines = (List<?>) field.get(wrapper);
-        assertSame(title, lines.get(0));
-        assertEquals("Stone", text((IElement) lines.get(1)));
+        assertSame(icon, row.children().get(0));
+        assertEquals("Primary (Stone)", text(row.children().get(1)));
+        assertEquals(title.getHeight(), row.children().get(1).getHeight());
         edits.undo();
         assertEquals(Arrays.asList(icon, title), row.children());
     }
@@ -97,9 +95,10 @@ public class TopHudTest {
             List<IElement> list = nested ? column.children() : info.getElements();
             IElement title = new ElementText("Primary");
             list.add(title);
-            TopElements edits = new TopElements("");
+            TopElements edits = new TopElements();
             edits.header(info.getElements(), STONE);
-            assertEquals("Stone", text(list.get(1)));
+            assertEquals(1, list.size());
+            assertEquals("Primary (Stone)", text(list.get(0)));
             edits.undo();
             assertEquals(Collections.singletonList(title), list);
         }
@@ -134,13 +133,16 @@ public class TopHudTest {
         TopHud.RenderFrame previous = TopHud.currentFrame();
         try {
             TopHud.beginRender(original);
-            assertEquals(2, original.getElements().size());
+            assertNotSame(title, original.getElements().get(0));
+            assertEquals(1, original.getElements().size());
             TopHud.beginRender(original);
-            assertEquals(2, original.getElements().size());
+            assertNotSame(title, original.getElements().get(0));
+            assertEquals(1, original.getElements().size());
             TopHud.endRender();
-            assertEquals(2, original.getElements().size());
+            assertNotSame(title, original.getElements().get(0));
+            assertEquals(1, original.getElements().size());
             TopHud.beginRender(nested);
-            assertEquals(2, nested.getElements().size());
+            assertNotSame(title, nested.getElements().get(0));
             // Both native calls exit before their RETURN injections.
         } finally {
             TopHud.restore(previous);
@@ -152,19 +154,21 @@ public class TopHudTest {
     }
 
     @Test
-    public void usesTitleStackBeforeIconAndFallsBackToIconForTextTitles() {
+    public void usesTitleStackBeforeIconAndFallsBackToIconForTextTitles() throws Exception {
         ItemStack icon = new ItemStack(Items.field_151045_i);
         ItemStack label = new ItemStack(Items.field_151046_w);
         ProbeInfo info = new ProbeInfo();
         Row row = new Row();
         row.element(new ElementItemStack(icon, null)).element(new ElementItemLabel(label));
         info.element(row);
-        TopElements edits = new TopElements("");
+        TopElements edits = new TopElements();
         edits.header(info.getElements(), stack -> {
             assertSame(label, stack);
             return STONE.names(stack);
         });
+        assertEquals(label.func_82833_r() + " (Stone)", text(row.children().get(1)));
         edits.undo();
+        assertFalse(label.func_82837_s());
         row.children().set(1, new ElementText("Primary"));
         edits.header(info.getElements(), stack -> {
             assertSame(icon, stack);
@@ -175,14 +179,61 @@ public class TopHudTest {
     }
 
     @Test
+    public void itemLabelPreservesBothShowModNameLayouts() throws Exception {
+        ItemStack stack = new ItemStack(Items.field_151045_i);
+        for (boolean showModName : Arrays.asList(true, false)) {
+            ProbeInfo info = new ProbeInfo();
+            Row row = new Row();
+            Column column = new Column();
+            List<IElement> titles = showModName ? column.children() : row.children();
+            row.element(new ElementItemStack(stack, null));
+            ElementItemLabel title = new ElementItemLabel(stack);
+            int index = titles.size();
+            titles.add(title);
+            IElement mod = new ElementText("Minecraft");
+            if (showModName) {
+                titles.add(mod);
+                row.element(column);
+            }
+            info.element(row);
+            TopElements edits = new TopElements();
+            edits.header(info.getElements(), STONE);
+            assertEquals(stack.func_82833_r() + " (Stone)", text(titles.get(index)));
+            assertEquals(2, titles.size());
+            if (showModName) assertSame(mod, titles.get(1));
+            edits.undo();
+            assertSame(title, titles.get(index));
+            assertFalse(stack.func_82837_s());
+        }
+    }
+
+    @Test
     public void deduplicatesTopStyleAndFormattingInBothTextFormats() {
         String title = "{=NAME=}\u00a7eStone";
-        assertTrue(HudLines.compose(Collections.singletonList("Stone"), "",
-                Collections.singleton(TopElements.plainText(title))).isEmpty());
+        assertEquals(title, TopElements.formattedText(title));
+        String stringTitle = "{=NAME=}\u00a7ePrimary\u00a7r";
+        assertEquals("{=NAME=}\u00a7ePrimary (Stone)\u00a7r",
+                TopElements.append(TopElements.formattedText(stringTitle), " (Stone)"));
         ProbeInfo info = new ProbeInfo();
-        info.element(new ElementText(new TextComponentString(title)));
-        new TopElements("").header(info.getElements(), STONE);
-        assertEquals(1, info.getElements().size());
+        ElementText alreadyPresent = new ElementText(new TextComponentString(title + " (Stone)"));
+        info.element(alreadyPresent);
+        new TopElements().header(info.getElements(), STONE);
+        assertSame(alreadyPresent, info.getElements().get(0));
+    }
+
+    @Test
+    public void componentSuffixInheritsTheLastVisibleStyle() throws Exception {
+        TextComponentString primary = new TextComponentString("Primary");
+        primary.func_150256_b().func_150238_a(TextFormatting.GOLD);
+        ElementText title = new ElementText(primary);
+        ProbeInfo info = new ProbeInfo();
+        info.element(title);
+        TopElements edits = new TopElements();
+        edits.header(info.getElements(), STONE);
+        assertEquals("\u00a76Primary (Stone)", text(info.getElements().get(0)));
+        edits.undo();
+        assertSame(title, info.getElements().get(0));
+        assertEquals("Primary", primary.func_150260_c());
     }
 
     @Test
@@ -193,7 +244,7 @@ public class TopHudTest {
         row.element(fixture("com.nomiceu.nomilabs.integration.top.CustomNameElement"));
         info.element(row);
         TopHud.Origin unexpected = stack -> { throw new AssertionError("resolved a custom title"); };
-        TopElements edits = new TopElements("");
+        TopElements edits = new TopElements();
         edits.header(info.getElements(), unexpected);
         ItemStack renamed = new ItemStack(Items.field_151045_i).func_151001_c("Personal name");
         row.children().set(1, new ElementItemLabel(renamed));
@@ -215,17 +266,25 @@ public class TopHudTest {
             Row row = new Row();
             row.element(element).element(new ElementText("{=NAME=}Already shown"));
             info.element(row);
-            TopElements edits = new TopElements(">");
+            TopElements edits = new TopElements();
             edits.fluids(info.getElements(), stack -> {
                 assertSame(gauge ? FluidRegistry.LAVA : FluidRegistry.WATER, stack.getFluid());
                 assertEquals(750, stack.amount);
-                return Arrays.asList("Already shown", "Secondary", "Secondary");
+                return Arrays.asList("Already shown", "Secondary", "Secondary", "\u00a77Other");
             });
-            assertEquals(2, info.getElements().size());
-            assertEquals(">Secondary", text(info.getElements().get(1)));
+            assertEquals(1, info.getElements().size());
+            assertEquals(2, row.children().size());
+            if (gauge) {
+                assertEquals("Tank: Primary (Secondary / Other)", element.getClass().getField("formattedTitle").get(element));
+            } else {
+                String prefix = type.contains("Labs") ? mcjty.theoneprobe.api.TextStyleClass.NAME + "Tank: " : "";
+                assertEquals(prefix + "Primary (Secondary / Other)", text(row.children().get(0)));
+            }
             edits.undo();
             assertEquals(Collections.singletonList(row), info.getElements());
             assertSame(element, row.children().get(0));
+            assertNull(element.getClass().getField("formattedTitle").get(element));
+            assertEquals("Primary", element.getClass().getField("translatedName").get(element));
             if (gauge) {
                 element.getClass().getField("expandedView").setBoolean(element, false);
                 edits.fluids(info.getElements(), stack -> { throw new AssertionError("collapsed gauge"); });
@@ -255,6 +314,13 @@ public class TopHudTest {
     // Load each optional class name and field contract without installing the addon.
     public static class OptionalElement extends ElementText {
         public String fluidName = "water";
+        public String translatedName = "Primary";
+        public String formattedTitle;
+        public String getTranslated() { return "Tank: " + translatedName; }
+        private String formattedTitle() {
+            if (formattedTitle == null) formattedTitle = getTranslated();
+            return formattedTitle;
+        }
         public int amount = 750;
         public Fluid fluid;
         public boolean expandedView = true;

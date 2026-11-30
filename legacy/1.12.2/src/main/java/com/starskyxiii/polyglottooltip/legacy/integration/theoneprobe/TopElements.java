@@ -1,22 +1,24 @@
 package com.starskyxiii.polyglottooltip.legacy.integration.theoneprobe;
 
 import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Deque;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 import java.util.regex.Pattern;
 
-import com.starskyxiii.polyglottooltip.legacy.integration.hud.HudLines;
 import com.starskyxiii.polyglottooltip.legacy.mixin.theoneprobe.AbstractElementPanelAccessor;
 
-import mcjty.theoneprobe.api.ElementAlignment;
 import mcjty.theoneprobe.api.IElement;
+import mcjty.theoneprobe.api.TextStyleClass;
 import mcjty.theoneprobe.apiimpl.elements.AbstractElementPanel;
 import mcjty.theoneprobe.apiimpl.elements.ElementHorizontal;
 import mcjty.theoneprobe.apiimpl.elements.ElementItemLabel;
@@ -25,6 +27,7 @@ import mcjty.theoneprobe.apiimpl.elements.ElementText;
 import mcjty.theoneprobe.apiimpl.elements.ElementVertical;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.text.ITextComponent;
+import net.minecraft.util.text.TextFormatting;
 import net.minecraftforge.fluids.Fluid;
 import net.minecraftforge.fluids.FluidRegistry;
 import net.minecraftforge.fluids.FluidStack;
@@ -39,13 +42,22 @@ final class TopElements {
         }
     };
 
-    private final String prefix;
-    private final Deque<Runnable> changes = new ArrayDeque<>();
-    private IElement translatedTitle;
+    // These native getters supply the same localized string to width and render.
+    private static final ClassValue<Method> LABS_TEXT = new ClassValue<Method>() {
+        @Override
+        protected Method computeValue(Class<?> type) {
+            String name = type.getName().equals(LABS + "LabsTankGaugeElement") ? "formattedTitle" : "getTranslated";
+            try {
+                Method method = type.getDeclaredMethod(name);
+                method.setAccessible(true);
+                return method;
+            } catch (ReflectiveOperationException e) {
+                throw new IllegalStateException(e);
+            }
+        }
+    };
 
-    TopElements(String prefix) {
-        this.prefix = prefix;
-    }
+    private final Deque<Runnable> changes = new ArrayDeque<>();
 
     void undo() {
         while (!changes.isEmpty()) {
@@ -61,7 +73,6 @@ final class TopElements {
         List<IElement> titles = root;
         IElement icon = null;
         int index = 0;
-        boolean wrap = false;
         if (first instanceof ElementHorizontal) {
             titles = children(first);
             if (titles.size() < 2) {
@@ -69,12 +80,10 @@ final class TopElements {
             }
             icon = titles.get(0);
             index = 1;
-            wrap = true;
         }
         if (titles.get(index) instanceof ElementVertical) {
             titles = children(titles.get(index));
             index = 0;
-            wrap = false;
         }
         if (titles.isEmpty()) {
             return;
@@ -83,27 +92,26 @@ final class TopElements {
         if ((LABS + "CustomNameElement").equals(title.getClass().getName())) {
             return;
         }
+        if (!(title instanceof ElementItemLabel) && !(title instanceof ElementText)) {
+            return;
+        }
         ItemStack label = item(title);
+        if (label != null && label.func_190926_b()) {
+            return;
+        }
         ItemStack picked = item(icon);
         if (renamed(label) || renamed(picked)) {
             return;
         }
-        ItemStack stack = label == null || label.func_190926_b() ? picked : label;
-        String shown = label == null ? titleText(title) : label.func_82833_r();
-        List<String> lines = HudLines.compose(origin.names(stack).names(), prefix, Collections.singleton(shown));
-        if (lines.isEmpty()) {
+        ItemStack stack = label == null ? picked : label;
+        String titleText = label == null ? titleText(title) : label.func_82833_r();
+        if (titleText == null || titleText.isEmpty()) {
             return;
         }
-        translatedTitle = title;
-        if (wrap) {
-            ElementVertical column = new ElementVertical(null, 0, ElementAlignment.ALIGN_TOPLEFT);
-            column.element(title);
-            for (String line : lines) {
-                column.element(new ElementText(line));
-            }
-            replace(titles, index, column);
-        } else {
-            insert(titles, index + 1, lines);
+        String suffix = suffix(origin.names(stack).names(), Collections.singletonList(titleText));
+        if (!suffix.isEmpty()) {
+            // Both forks measure and draw ElementText with the same native renderer as the item label.
+            replace(titles, index, new ElementText(append(titleText, suffix)));
         }
     }
 
@@ -125,54 +133,119 @@ final class TopElements {
     }
 
     private static String titleText(IElement element) {
-        return element instanceof ElementText ? plainText(field(ElementText.class, element, "text")) : null;
+        return element instanceof ElementText ? formattedText(field(ElementText.class, element, "text")) : null;
     }
 
-    static String plainText(Object value) {
+    static String formattedText(Object value) {
         if (value instanceof ITextComponent) {
-            value = ((ITextComponent) value).func_150260_c();
+            // Minecraft terminates each formatted component with a reset. Put the suffix before the final reset.
+            String formatted = ((ITextComponent) value).func_150254_d();
+            return formatted.endsWith("\u00a7r") ? formatted.substring(0, formatted.length() - 2) : formatted;
         }
-        return value instanceof String ? STYLE.matcher((String) value).replaceAll("") : null;
+        return value instanceof String ? (String) value : null;
     }
 
-    void fluids(List<IElement> column, Function<FluidStack, List<String>> resolve) {
-        for (int i = column.size() - 1; i >= 0; i--) {
-            List<String> names = rowNames(column.get(i), resolve);
-            insert(column, i + 1, HudLines.compose(names, prefix, Collections.emptyList()));
+    static String append(String text, String suffix) {
+        // A reset after the last visible glyph belongs after the appended text as well.
+        int end = text.length();
+        while (end >= 2 && text.regionMatches(true, end - 2, "\u00a7r", 0, 2)) {
+            end -= 2;
         }
+        return text.substring(0, end) + suffix + text.substring(end);
     }
 
-    private List<String> rowNames(IElement element, Function<FluidStack, List<String>> resolve) {
-        if (element == translatedTitle) {
-            return Collections.emptyList();
+    private static String plain(String value) {
+        return TextFormatting.func_110646_a(STYLE.matcher(value).replaceAll("")).trim();
+    }
+
+    private static String suffix(List<String> names, List<String> shown) {
+        if (names.isEmpty()) {
+            return "";
         }
-        if (element instanceof ElementVertical) {
-            fluids(children(element), resolve);
-            return Collections.emptyList();
-        }
-        if (element instanceof AbstractElementPanel) {
-            List<IElement> row = children(element);
-            List<String> names = new ArrayList<>();
-            for (IElement child : row) {
-                names.addAll(rowNames(child, resolve));
+        List<String> visible = new ArrayList<>();
+        for (String text : shown) {
+            if (text != null) {
+                visible.add(plain(text));
             }
-            if (names.isEmpty()) {
-                return names;
+        }
+        Set<String> missing = new LinkedHashSet<>();
+        for (String name : names) {
+            String text = plain(name);
+            if (!text.isEmpty() && visible.stream().noneMatch(line -> line.contains(text))) {
+                missing.add(text);
+            }
+        }
+        return missing.isEmpty() ? "" : " (" + String.join(" / ", missing) + ")";
+    }
+
+    void fluids(List<IElement> elements, Function<FluidStack, List<String>> resolve) {
+        visitFluids(elements, Collections.emptyList(), resolve);
+    }
+
+    private void visitFluids(List<IElement> elements, List<IElement> siblings, Function<FluidStack, List<String>> resolve) {
+        for (int index = 0; index < elements.size(); index++) {
+            IElement element = elements.get(index);
+            if (element instanceof AbstractElementPanel) {
+                List<IElement> row = children(element);
+                visitFluids(row, element instanceof ElementHorizontal ? row : Collections.emptyList(), resolve);
+            } else {
+                FluidStack stack = fluid(element);
+                if (stack != null) {
+                    List<String> names = resolve.apply(stack);
+                    if (!names.isEmpty()) {
+                        appendFluid(elements, index, stack, names, siblings);
+                    }
+                }
+            }
+        }
+    }
+
+    private void appendFluid(List<IElement> elements, int index, FluidStack stack, List<String> names, List<IElement> row) {
+        IElement element = elements.get(index);
+        Class<?> type = element.getClass();
+        boolean gauge = type.getName().equals(LABS + "LabsTankGaugeElement");
+        boolean labsName = type.getName().equals(LABS + "LabsFluidNameElement");
+        Field cache = gauge ? findField(type, "formattedTitle").orElse(null) : null;
+        if (gauge && cache == null) {
+            return;
+        }
+        try {
+            if (gauge) {
+                // formattedTitle() lazily fills this cache. Restore even an initially null cache.
+                Object previous = cache.get(element);
+                changes.push(() -> set(cache, element, previous));
+            }
+            String nativeText = gauge || labsName ? (String) LABS_TEXT.get(type).invoke(element)
+                    : (String) field(type, element, "translatedName");
+            if (nativeText == null || nativeText.isEmpty()) {
+                return;
             }
             List<String> shown = new ArrayList<>();
-            for (IElement child : row) {
-                shown.add(titleText(child));
+            shown.add(nativeText);
+            shown.add(stack.getLocalizedName());
+            for (IElement sibling : row) {
+                shown.add(titleText(sibling));
             }
-            return HudLines.compose(names, "", shown);
+            String suffix = suffix(names, shown);
+            if (!suffix.isEmpty()) {
+                if (gauge) {
+                    set(cache, element, append(nativeText, suffix));
+                } else {
+                    String style = labsName ? TextStyleClass.NAME.toString() : "";
+                    replace(elements, index, new ElementText(style + append(nativeText, suffix)));
+                }
+            }
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
         }
-        FluidStack fluid = fluid(element);
-        if (fluid == null) {
-            return Collections.emptyList();
+    }
+
+    private static void set(Field field, Object element, Object value) {
+        try {
+            field.set(element, value);
+        } catch (IllegalAccessException e) {
+            throw new IllegalStateException(e);
         }
-        List<String> shown = new ArrayList<>();
-        shown.add(fluid.getLocalizedName());
-        shown.add(plainText(field(element.getClass(), element, "translatedName")));
-        return HudLines.compose(resolve.apply(fluid), "", shown);
     }
 
     private static FluidStack fluid(IElement element) {
@@ -195,7 +268,16 @@ final class TopElements {
     }
 
     private static Object field(Class<?> type, Object target, String name) {
-        Optional<Field> found = FIELDS.get(type).computeIfAbsent(name, key -> {
+        Optional<Field> found = findField(type, name);
+        try {
+            return found.isPresent() ? found.get().get(target) : null;
+        } catch (IllegalAccessException ignored) {
+            return null;
+        }
+    }
+
+    private static Optional<Field> findField(Class<?> type, String name) {
+        return FIELDS.get(type).computeIfAbsent(name, key -> {
             try {
                 Field field = type.getDeclaredField(key);
                 field.setAccessible(true);
@@ -204,11 +286,6 @@ final class TopElements {
                 return Optional.empty();
             }
         });
-        try {
-            return found.isPresent() ? found.get().get(target) : null;
-        } catch (IllegalAccessException ignored) {
-            return null;
-        }
     }
 
     private static List<IElement> children(IElement panel) {
@@ -223,13 +300,5 @@ final class TopElements {
                 list.set(current, original);
             }
         });
-    }
-
-    private void insert(List<IElement> list, int index, List<String> lines) {
-        for (String line : lines) {
-            ElementText added = new ElementText(line);
-            list.add(index++, added);
-            changes.push(() -> list.remove(added));
-        }
     }
 }

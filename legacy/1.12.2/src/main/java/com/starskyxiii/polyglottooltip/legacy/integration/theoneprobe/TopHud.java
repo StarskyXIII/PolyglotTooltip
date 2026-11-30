@@ -5,7 +5,6 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.WeakHashMap;
 
-import com.starskyxiii.polyglottooltip.legacy.Config;
 import com.starskyxiii.polyglottooltip.legacy.integration.IntegrationGuard;
 import com.starskyxiii.polyglottooltip.legacy.integration.hud.HudNames;
 import com.starskyxiii.polyglottooltip.legacy.minecraft.FluidSecondaryNames;
@@ -67,7 +66,7 @@ public final class TopHud {
             }
         }
         guard.run(() -> {
-            frame.edits = new TopElements(Config.settings().hudPrefix());
+            frame.edits = new TopElements();
             boolean prepared = false;
             try {
                 Origin origin = origin(info);

@@ -35,6 +35,12 @@ public final class HudSettings {
         boolean restore = params.has("restore") && params.get("restore").getAsBoolean();
         if (restore && saved == null) throw new IllegalStateException("No HUD settings snapshot");
         if (saved == null) saved = before;
+        if (top != null && (params.has("nativeTop") || restore && saved.containsKey("topGuard"))) {
+            Class<?> integration = NativeAccess.type("com.starskyxiii.polyglottooltip.legacy.integration.theoneprobe.TopIntegration");
+            if (!saved.containsKey("topGuard")) saved.put("topGuard", NativeAccess.get(integration, "active"));
+            boolean nativeTop = !restore && params.get("nativeTop").getAsBoolean();
+            NativeAccess.set(integration, "active", nativeTop ? null : saved.get("topGuard"));
+        }
         Object modName;
         if (restore) {
             if (top != null) {
