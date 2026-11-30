@@ -36,6 +36,7 @@ public abstract class HeiFilterMixin implements SearchIndex {
     @Unique private int polyglot$indexed;
     @Unique private GeneralizedSuffixTree<Object> polyglot$tokens;
     @Unique private boolean polyglot$refreshing;
+    @Unique private boolean polyglot$hasSnapshot;
 
     @Shadow
     public abstract void invalidateCache();
@@ -67,7 +68,7 @@ public abstract class HeiFilterMixin implements SearchIndex {
     }
 
     @Inject(method = "modesChanged", at = @At("RETURN"))
-    private void polyglot$searchChanged(CallbackInfo ci) {
+    void polyglot$searchChanged(CallbackInfo ci) {
         if (elementSearch != polyglot$search) {
             polyglot$reset(false);
         }
@@ -75,9 +76,14 @@ public abstract class HeiFilterMixin implements SearchIndex {
 
     @Inject(method = "getIngredientListUncached", at = @At("HEAD"))
     private void polyglot$beforeSearch(String filterText, CallbackInfoReturnable<List<?>> cir) {
-        if (!polyglot$refreshing && !filterText.isEmpty()) {
+        if (polyglot$needsIndex(filterText)) {
             JeiSearch.indexBeforeSearch(this);
         }
+    }
+
+    @Unique
+    boolean polyglot$needsIndex(String filterText) {
+        return polyglot$tokens != null && !filterText.isEmpty() && (!polyglot$refreshing || !polyglot$hasSnapshot);
     }
 
     @Override
@@ -87,15 +93,20 @@ public abstract class HeiFilterMixin implements SearchIndex {
 
     @Override
     public void polyglot$indexPending(long budgetNanos) {
-        if (polyglot$tokens == null || polyglot$indexed >= polyglot$elements.size()) {
+        if (polyglot$tokens == null) {
             return;
         }
-        polyglot$indexed = JeiSearch.indexElements(polyglot$elements, polyglot$indexed, budgetNanos, polyglot$tokens::put);
-        if (polyglot$refreshing && polyglot$indexed == polyglot$elements.size()) {
-            polyglot$refreshing = false;
-            polyglot$target.polyglot$setTokens(polyglot$tokens);
-            invalidateCache();
-            notifyListenersOfChange();
+        if (polyglot$indexed < polyglot$elements.size()) {
+            polyglot$indexed = JeiSearch.indexElements(polyglot$elements, polyglot$indexed, budgetNanos, polyglot$tokens::put);
+        }
+        if (polyglot$indexed >= polyglot$elements.size()) {
+            polyglot$hasSnapshot = polyglot$indexed > 0;
+            if (polyglot$refreshing) {
+                polyglot$refreshing = false;
+                polyglot$target.polyglot$setTokens(polyglot$tokens);
+                invalidateCache();
+                notifyListenersOfChange();
+            }
         }
     }
 
@@ -103,7 +114,7 @@ public abstract class HeiFilterMixin implements SearchIndex {
     public void polyglot$rebuild() {
         polyglot$generation = JeiSearch.track(this);
         polyglot$reset(true);
-        if (polyglot$target != null && !polyglot$refreshing) {
+        if (!polyglot$refreshing) {
             invalidateCache();
             notifyListenersOfChange();
         }
@@ -111,6 +122,9 @@ public abstract class HeiFilterMixin implements SearchIndex {
 
     @Unique
     private void polyglot$reset(boolean refresh) {
+        if (!refresh || elementSearch != polyglot$search) {
+            polyglot$hasSnapshot = false;
+        }
         polyglot$search = elementSearch;
         polyglot$indexed = 0;
         polyglot$target = polyglot$findTarget(elementSearch);

@@ -1,6 +1,5 @@
 package com.starskyxiii.polyglottooltip.legacy.minecraft;
 
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -19,7 +18,7 @@ public final class EnchantmentLines {
     @SuppressWarnings("deprecation")
     public static void apply(ItemStack stack, List<String> lines, Settings settings,
                              Map<String, SecondaryDictionary> dictionaries, String currentLanguage) {
-        if (dictionaries.isEmpty() || !stack.func_77942_o()) {
+        if (dictionaries.isEmpty() || !EnchantmentNames.hasEnchantments(stack)) {
             return;
         }
         for (Map.Entry<Enchantment, Integer> entry : EnchantmentHelper.func_82781_a(stack).entrySet()) {
@@ -32,20 +31,13 @@ public final class EnchantmentLines {
                 String shown = enchantment.func_77316_c(level);
                 String primary = I18n.func_74838_a(nameKey);
                 boolean standard = shown != null && SecondaryNames.plain(shown)
-                        .equals(SecondaryNames.plain(compose(primary, I18n.func_74838_a(levelKey), withLevel)));
+                        .equals(SecondaryNames.plain(EnchantmentNames.compose(primary, I18n.func_74838_a(levelKey), withLevel)));
                 String suffix = standard ? null : levelSuffix(shown, primary);
                 if (!standard && suffix == null) {
                     continue;
                 }
-                Map<String, String> names = new LinkedHashMap<>();
-                for (Map.Entry<String, SecondaryDictionary> dictionary : dictionaries.entrySet()) {
-                    String name = dictionary.getValue().get(nameKey);
-                    name = standard ? compose(name, dictionary.getValue().get(levelKey), withLevel)
-                            : name == null ? null : name + suffix;
-                    if (name != null) {
-                        names.put(dictionary.getKey(), name);
-                    }
-                }
+                Map<String, String> names = EnchantmentNames.translations(
+                        nameKey, levelKey, withLevel, suffix, dictionaries);
                 SecondaryNames secondary = SecondaryNames.of(shown, settings.displayLanguages(), names,
                         settings.alwaysShow(), currentLanguage);
                 append(lines, shown, secondary.names());
@@ -54,13 +46,6 @@ public final class EnchantmentLines {
                         "Could not add secondary names for enchantment " + enchantment.getClass().getName(), error);
             }
         }
-    }
-
-    static String compose(String name, String levelText, boolean withLevel) {
-        if (name == null || withLevel && levelText == null) {
-            return null;
-        }
-        return withLevel ? name + " " + levelText : name;
     }
 
     static String levelSuffix(String shown, String primary) {

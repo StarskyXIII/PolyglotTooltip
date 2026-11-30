@@ -19,11 +19,11 @@ public class EnchantmentLinesTest {
 
     @Test
     public void composesLikeGetTranslatedName() {
-        assertEquals("Efficiency V", EnchantmentLines.compose("Efficiency", "V", true));
-        assertEquals("Silk Touch", EnchantmentLines.compose("Silk Touch", "I", false));
-        assertEquals("Mending", EnchantmentLines.compose("Mending", null, false));
-        assertNull(EnchantmentLines.compose(null, "V", true));
-        assertNull(EnchantmentLines.compose("Efficiency", null, true));
+        assertEquals("Efficiency V", EnchantmentNames.compose("Efficiency", "V", true));
+        assertEquals("Silk Touch", EnchantmentNames.compose("Silk Touch", "I", false));
+        assertEquals("Mending", EnchantmentNames.compose("Mending", null, false));
+        assertNull(EnchantmentNames.compose(null, "V", true));
+        assertNull(EnchantmentNames.compose("Efficiency", null, true));
     }
 
     @Test

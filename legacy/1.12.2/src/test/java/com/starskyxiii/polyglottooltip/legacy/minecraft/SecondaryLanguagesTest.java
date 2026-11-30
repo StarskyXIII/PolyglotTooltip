@@ -1,6 +1,7 @@
 package com.starskyxiii.polyglottooltip.legacy.minecraft;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertSame;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -33,6 +34,18 @@ public class SecondaryLanguagesTest {
         assertEquals(Collections.singletonList("newer"), callbacks);
         assertEquals("Stone", SecondaryLanguages.dictionaries().get("en_us").get("item.stone.name"));
         assertEquals(before + 1, SecondaryLanguages.generation());
+    }
+
+    @Test
+    public void fastSwitchAdvancesBothGenerationsOnceAndReusesDictionaries() {
+        SecondaryLanguages.observeLanguage("en_us");
+        SecondaryLanguages.Snapshot before = SecondaryLanguages.snapshot();
+        int search = SecondaryLanguages.searchGeneration();
+        SecondaryLanguages.observeLanguage("zh_tw");
+        SecondaryLanguages.observeLanguage("zh_tw");
+        assertEquals(before.generation + 1, SecondaryLanguages.generation());
+        assertEquals(search + 1, SecondaryLanguages.searchGeneration());
+        assertSame(before.dictionaries, SecondaryLanguages.dictionaries());
     }
 
     @Test

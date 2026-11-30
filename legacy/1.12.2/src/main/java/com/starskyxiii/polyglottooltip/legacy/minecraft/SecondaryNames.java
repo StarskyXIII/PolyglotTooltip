@@ -96,6 +96,17 @@ public final class SecondaryNames {
         return untranslated;
     }
 
+    SecondaryNames withAdditionalNames(List<String> additional) {
+        Set<String> merged = new LinkedHashSet<>(names);
+        for (String name : additional) {
+            if (name != null && !name.trim().isEmpty()) {
+                merged.add(name.trim());
+            }
+        }
+        return merged.size() == names.size() ? this
+                : new SecondaryNames(Collections.unmodifiableList(new ArrayList<>(merged)), untranslated, source);
+    }
+
     public SecondaryNames withSource(String source) {
         return isEmpty() ? EMPTY : new SecondaryNames(names, untranslated, source);
     }

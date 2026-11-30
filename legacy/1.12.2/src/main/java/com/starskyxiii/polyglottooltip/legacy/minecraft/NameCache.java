@@ -44,8 +44,10 @@ public final class NameCache<V> {
         private final int meta;
         private final int nbtHash;
         private final int generation;
+        private final String currentLanguage;
 
-        public Key(Object item, int meta, int nbtHash, int generation) {
+        public Key(Object item, int meta, int nbtHash, int generation, String currentLanguage) {
+            this.currentLanguage = currentLanguage;
             this.item = item;
             this.meta = meta;
             this.nbtHash = nbtHash;
@@ -61,7 +63,8 @@ public final class NameCache<V> {
                 return false;
             }
             Key that = (Key) other;
-            return item == that.item && meta == that.meta && nbtHash == that.nbtHash && generation == that.generation;
+            return item == that.item && meta == that.meta && nbtHash == that.nbtHash
+                    && generation == that.generation && currentLanguage.equals(that.currentLanguage);
         }
 
         @Override
@@ -69,7 +72,8 @@ public final class NameCache<V> {
             int result = System.identityHashCode(item);
             result = 31 * result + meta;
             result = 31 * result + nbtHash;
-            return 31 * result + generation;
+            result = 31 * result + generation;
+            return 31 * result + currentLanguage.hashCode();
         }
     }
 }

@@ -1,8 +1,10 @@
 package com.starskyxiii.polyglottooltip.legacy.integration.jei;
 
 import java.lang.ref.WeakReference;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.function.BiConsumer;
 import java.util.function.ObjIntConsumer;
 import java.util.function.Supplier;
@@ -10,14 +12,17 @@ import java.util.function.Supplier;
 import com.starskyxiii.polyglottooltip.legacy.Config;
 import com.starskyxiii.polyglottooltip.legacy.integration.IntegrationGuard;
 import com.starskyxiii.polyglottooltip.legacy.integration.mekanism.MekanismGasNames;
+import com.starskyxiii.polyglottooltip.legacy.minecraft.EnchantmentNames;
 import com.starskyxiii.polyglottooltip.legacy.minecraft.FluidSecondaryNames;
 import com.starskyxiii.polyglottooltip.legacy.minecraft.ItemNames;
+import com.starskyxiii.polyglottooltip.legacy.minecraft.SecondaryDictionary;
 import com.starskyxiii.polyglottooltip.legacy.minecraft.SecondaryLanguages;
 import com.starskyxiii.polyglottooltip.legacy.minecraft.TooltipLines;
 
 import mezz.jei.gui.ingredients.IIngredientListElement;
 import mezz.jei.util.Translator;
 import net.minecraft.client.Minecraft;
+import net.minecraft.enchantment.EnchantmentData;
 import net.minecraft.item.ItemStack;
 import net.minecraftforge.fluids.FluidStack;
 
@@ -96,8 +101,8 @@ public final class JeiSearch {
         }
         IIngredientListElement<?> listElement = (IIngredientListElement<?>) element;
         Object ingredient = listElement.getIngredient();
-        if (!(ingredient instanceof ItemStack) && !(ingredient instanceof FluidStack)
-                && !MekanismGasNames.isGas(ingredient)) {
+        if (!(ingredient instanceof ItemStack) && !(ingredient instanceof EnchantmentData)
+                && !(ingredient instanceof FluidStack) && !MekanismGasNames.isGas(ingredient)) {
             return Collections.emptyList();
         }
         return active.call(() -> SearchTokens.of(listElement.getDisplayName(), secondaryNames(ingredient),
@@ -109,9 +114,36 @@ public final class JeiSearch {
         if (ingredient instanceof ItemStack) {
             return ItemNames.forSearch((ItemStack) ingredient).names();
         }
+        if (ingredient instanceof EnchantmentData) {
+            return enchantmentNames((EnchantmentData) ingredient, SecondaryLanguages.dictionaries());
+        }
         if (ingredient instanceof FluidStack) {
-            return new java.util.ArrayList<>(FluidSecondaryNames.of((FluidStack) ingredient).values());
+            return new ArrayList<>(FluidSecondaryNames.of((FluidStack) ingredient).values());
         }
         return MekanismGasNames.search(ingredient);
+    }
+
+    private static List<String> enchantmentNames(EnchantmentData data, Map<String, SecondaryDictionary> dictionaries) {
+        List<String> names = new ArrayList<>();
+        for (SecondaryDictionary dictionary : dictionaries.values()) {
+            String book = dictionary.get("item.enchantedBook.name");
+            if (book != null) {
+                names.add(book);
+            }
+        }
+        names.addAll(EnchantmentNames.secondaryNames(data.field_76302_b, data.field_76303_c, dictionaries).values());
+        return names;
+    }
+
+    public static boolean matchesLowMemory(String query, Object element) {
+        IntegrationGuard active = guard;
+        if (active != null && active.active()) {
+            for (String token : tokens(active, element)) {
+                if (token.contains(query)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 }

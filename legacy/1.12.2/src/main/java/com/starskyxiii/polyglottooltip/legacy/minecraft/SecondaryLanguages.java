@@ -20,12 +20,16 @@ import net.minecraft.client.resources.IReloadableResourceManager;
 import net.minecraft.client.resources.IResourceManager;
 import net.minecraft.client.resources.IResourceManagerReloadListener;
 import net.minecraft.client.resources.Language;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
+import net.minecraftforge.fml.common.gameevent.TickEvent;
 
 @SuppressWarnings("deprecation")
 public final class SecondaryLanguages implements IResourceManagerReloadListener {
     private static final SecondaryLanguages LISTENER = new SecondaryLanguages();
     private static final ReloadRequests REQUESTS = new ReloadRequests();
     private static volatile int searchGeneration;
+    private static String observedLanguage;
     private static final List<Runnable> INVALIDATION = new CopyOnWriteArrayList<>();
     private static volatile Snapshot current = new Snapshot(Collections.emptyMap(), 0);
 
@@ -42,6 +46,8 @@ public final class SecondaryLanguages implements IResourceManagerReloadListener 
     private SecondaryLanguages() {}
 
     public static void register() {
+        observedLanguage = currentLanguage();
+        MinecraftForge.EVENT_BUS.register(LISTENER);
         IResourceManager manager = Minecraft.func_71410_x().func_110442_L();
         if (manager instanceof IReloadableResourceManager) {
             ((IReloadableResourceManager) manager).func_110542_a(LISTENER);
@@ -52,7 +58,24 @@ public final class SecondaryLanguages implements IResourceManagerReloadListener 
 
     @Override
     public void func_110549_a(IResourceManager manager) {
+        observedLanguage = currentLanguage();
         rebuild(manager);
+    }
+
+    @SubscribeEvent
+    public void onClientTick(TickEvent.ClientTickEvent event) {
+        if (event.phase == TickEvent.Phase.START) {
+            observeLanguage(currentLanguage());
+        }
+    }
+
+    static void observeLanguage(String language) {
+        if (!language.equals(observedLanguage)) {
+            observedLanguage = language;
+            // The configured dictionaries still apply when only the primary language changed.
+            current = new Snapshot(current.dictionaries, current.generation + 1);
+            invalidateSearch();
+        }
     }
 
     public static void rebuild() {
@@ -148,6 +171,9 @@ public final class SecondaryLanguages implements IResourceManagerReloadListener 
 
     public static String currentLanguage() {
         Minecraft minecraft = Minecraft.func_71410_x();
+        if (minecraft == null) {
+            return "";
+        }
         Language language = minecraft.func_135016_M() == null ? null : minecraft.func_135016_M().func_135041_c();
         String code = language == null ? minecraft.field_71474_y.field_74363_ab : language.func_135034_a();
         return code == null ? "" : code.toLowerCase(Locale.ROOT);
