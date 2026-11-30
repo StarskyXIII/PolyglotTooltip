@@ -50,20 +50,31 @@ final class ContainedFluidNames {
         if (fluids.isEmpty()) {
             return titles.names();
         }
-        Set<String> combined = new LinkedHashSet<>();
+        Map<String, String> detailedTitles = new LinkedHashMap<>();
+        Set<String> detailedBases = new LinkedHashSet<>();
         for (String language : languages) {
             String title = titles.byLanguage().get(language);
             String base = title == null ? SecondaryNames.plain(primary) : title;
+            String plainBase = SecondaryNames.plain(base);
             Set<String> details = new LinkedHashSet<>();
             for (SecondaryNames fluid : fluids) {
                 String name = fluid.byLanguage().get(language);
-                if (name != null && !mentions(SecondaryNames.plain(base), SecondaryNames.plain(name), false)) {
+                if (name != null && !mentions(plainBase, SecondaryNames.plain(name), false)) {
                     details.add(name);
                 }
             }
             if (!details.isEmpty()) {
-                combined.add(base + " (" + String.join(", ", details) + ")");
-            } else if (title != null) {
+                detailedTitles.put(language, base + " (" + String.join(", ", details) + ")");
+                detailedBases.add(plainBase);
+            }
+        }
+        Set<String> combined = new LinkedHashSet<>();
+        for (String language : languages) {
+            String detailed = detailedTitles.get(language);
+            String title = titles.byLanguage().get(language);
+            if (detailed != null) {
+                combined.add(detailed);
+            } else if (title != null && !detailedBases.contains(SecondaryNames.plain(title))) {
                 combined.add(title);
             }
         }

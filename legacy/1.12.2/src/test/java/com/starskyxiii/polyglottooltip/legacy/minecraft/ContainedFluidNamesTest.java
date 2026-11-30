@@ -7,7 +7,9 @@ import static org.junit.Assert.assertTrue;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import org.junit.BeforeClass;
 import org.junit.Test;
@@ -115,6 +117,26 @@ public class ContainedFluidNamesTest {
         assertEquals(Arrays.asList("储罐 (Water)", "タンク"), ContainedFluidNames.titles(
                 drum(water), Arrays.asList("储罐", "流体: 水"), titles, settings));
         assertEquals("Water", FluidSecondaryNames.of(new FluidStack(water, 500)).get("ja_jp"));
+    }
+
+    @Test
+    public void omitsSharedBareTitleAfterTheTranslatedFluid() {
+        assertSharedTitle(Arrays.asList("en_us", "ja_jp"));
+    }
+
+    @Test
+    public void omitsSharedBareTitleBeforeTheTranslatedFluid() {
+        assertSharedTitle(Arrays.asList("ja_jp", "en_us"));
+    }
+
+    private static void assertSharedTitle(List<String> languages) {
+        Map<String, String> translations = new HashMap<>();
+        translations.put("en_us", "Portable Tank");
+        translations.put("ja_jp", "Portable Tank");
+        SecondaryNames titles = SecondaryNames.of("便携储罐", languages, translations, false, "zh_cn");
+        assertEquals(Collections.singletonList("Portable Tank (Water)"), ContainedFluidNames.titles(
+                drum(water), Arrays.asList("便携储罐", "流体: 水"), titles,
+                new Settings(languages, false, true, "", "")));
     }
 
     @Test
