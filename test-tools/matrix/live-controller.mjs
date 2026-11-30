@@ -715,7 +715,7 @@ try {
   await step(results, 'keys', () => keys(world));
   await step(results, 'containers', () => containers(world, results.storage, itemProbes.containerItems));
   await step(results, 'coverage', coverage);
-  const finalHealth = await health(world, 'end');
+  const finalHealth = await health(world, 'end').catch(error => ({pass: false, error: String(error.message || error)}));
   results.health.final = finalHealth;
   results.health.pass &&= finalHealth.pass;
   const failures = Object.keys(results).filter(key => !results[key].pass);
