@@ -227,8 +227,13 @@ async function hudCheck(state, keys, current) {
         try {
           const observed = await call('hud.capture', {kind, name: `pt112-${config.pack}-${kind}-${target}-${Date.now()}.png`, text: title}, 60000);
           row.path = observed.path;
+          row.draws = observed.matched?.text || [];
           row.text = (observed.matched?.text || []).map(entry => plain(entry.text));
           row.pass = expected.length > 0 && row.text.includes(plain(title)) && expected.every(name => row.text.includes(name));
+          if (kind === 'top' && target === 'stone') {
+            const y = name => row.draws.find(draw => plain(draw.text) === name)?.y;
+            row.pass &&= expected.every(name => y(plain(title)) < y(name) && y(name) < y('Minecraft'));
+          }
         } catch (error) { row.error = String(error.message || error); row.pass = false; }
         result.checks.push(row);
       }
@@ -645,17 +650,24 @@ async function containers(world, storageResult) {
   const {item, metadata, fluid, fluidName, name} = config.slot.container;
   const empty = await call('pack.item', {item, metadata});
   const filled = await call('pack.item', {item, metadata, nbt: '{Fluid:{FluidName:"' + fluid + '",Amount:1000}}'});
+  const hover = await call('screen.render', {name: 'pt112-filled-' + Date.now() + '.png', x: filled.x, y: filled.y,
+    nativeEvents: true, requireTooltip: true, frames: 3});
+  const retained = await call('pack.item');
+  const drum = hasMod(world, 'gregtech') ? await call('pack.item', {item: 'gregtech:machine', metadata: 1611,
+    nbt: '{Fluid:{FluidName:"water",Amount:1000}}'}) : null;
   const bucket = await call('pack.item', {item: 'minecraft:water_bucket'});
   const base = name || plain(empty.tooltip[1]);
   const correct = [filled, empty, bucket].every(stack => stack.unchanged && plain(stack.tooltip[0]) === plain(stack.nativeName));
-  const itemsPass = correct && base && plain(filled.tooltip[1]) === base + ' (' + fluidName + ')'
+  const itemsPass = correct && filled.serialized === retained.serialized && filled.stackIdentity === retained.stackIdentity
+    && hover.lines.map(plain).includes(base + ' (' + fluidName + ')')
+    && (!drum || (drum.unchanged && drum.tooltip.some(line => plain(line) === 'Bronze Drum (Water)'))) && base && plain(filled.tooltip[1]) === base + ' (' + fluidName + ')'
     && filled.tooltip.slice(2).some(line => plain(line).length > 0) && plain(empty.tooltip[1]) === base && !/\([^)]*\)/.test(base)
     && plain(bucket.tooltip[1]) === 'Water Bucket';
   const widgets = {};
   if (hasMod(world, 'modularui')) await step(widgets, 'mui', () => fluidGui('mui'));
   if (hasMod(world, 'gregtech')) await step(widgets, 'gt', () => fluidGui('gt'));
   if (hasMod(world, 'appliedenergistics2')) widgets.ae = storageResult.checks?.aeFluid;
-  return {empty, filled, bucket, widgets, itemsPass, pass: Boolean(itemsPass && Object.keys(widgets).length &&
+  return {empty, filled, hover, retained, drum, bucket, widgets, itemsPass, pass: Boolean(itemsPass && Object.keys(widgets).length &&
     Object.values(widgets).every(widget => widget?.pass))};
 }
 

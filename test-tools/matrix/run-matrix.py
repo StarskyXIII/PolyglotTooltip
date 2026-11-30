@@ -334,13 +334,14 @@ def main():
     args.output.mkdir(parents=True, exist_ok=True)
     folder = args.output / ('matrix-' + datetime.datetime.now().strftime('%Y%m%d-%H%M%S-%f'))
     folder.mkdir()
-    baseline = args.output / 'coverage-baselines.json'
-    previous = read(baseline) or {}
-    updated = previous.copy()
+    keys = list(SLOTS) if args.slot == 'all' else [args.slot]
+    baselines = {key: HERE / 'baselines' / ('coverage-' + key + '.json') for key in keys}
+    previous = {key: read(path) or {} for key, path in baselines.items()}
+    updated = {key: values.copy() for key, values in previous.items()}
     rows = ['# Live matrix', '', '| Slot / mode | Check | Result |', '|---|---|---|']
     failed = False
     first = True
-    for key in SLOTS if args.slot == 'all' else [args.slot]:
+    for key in keys:
         for mode in ['smoke'] + (SLOTS[key]['extraModes'] if args.profile == 'full' else []):
             if not first:
                 time.sleep(30)
@@ -363,21 +364,23 @@ def main():
                 rows.append(f"| {label} | Run and restoration | {status}, controller={result['controller']}, "
                             f"product log warnings/errors={result['productLines']}, restored={result['clean']} |")
                 failed |= not result['pass_']
-                current, problems = coverage_diff(read(run / 'coverage.json'), previous.get(label))
-                if not args.update_baseline and label not in previous:
+                current, problems = coverage_diff(read(run / 'coverage.json'), previous[key].get(mode))
+                if not args.update_baseline and mode not in previous[key]:
                     problems.append('missing baseline; run --update-baseline')
                 if problems:
                     raise ValueError(', '.join(problems))
-                updated[label] = current
+                updated[key][mode] = current
                 rows.append(f'| {label} | Coverage diff | PASS |')
             except Exception as error:
                 failed = True
                 rows.append(f'| {label} | Run | FAIL {str(error).replace(chr(10), " ")} |')
             (folder / 'matrix-report.md').write_text('\n'.join(rows) + '\n', encoding='utf-8')
     if args.update_baseline and not failed:
-        tmp = folder / 'baseline.tmp'
-        write(tmp, updated)
-        tmp.replace(baseline)
+        for key, path in baselines.items():
+            path.parent.mkdir(exist_ok=True)
+            tmp = path.with_suffix('.tmp')
+            write(tmp, updated[key])
+            tmp.replace(path)
     (folder / '.matrix-finished').touch()
     finished = sorted(path.parent for path in args.output.glob('matrix-*/.matrix-finished'))
     for old in finished[:-5]:
