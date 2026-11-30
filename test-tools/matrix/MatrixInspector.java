@@ -205,6 +205,7 @@ public class MatrixInspector {
                 fail(mix + " target class missing " + String.join(", ", targets.keySet()));
                 continue;
             }
+            Map<String, Integer> variantHits = new TreeMap<>();
             for (MethodNode handler : c.methods) {
                 for (AnnotationNode ann : annotations(handler.visibleAnnotations, handler.invisibleAnnotations)) {
                     String kind = simple(ann);
@@ -230,18 +231,32 @@ public class MatrixInspector {
                         int require = (int) values(ann, "require").stream().findFirst().orElse(-1);
                         boolean optional = (require < 0 ? defaultRequire : require) == 0 &&
                                 !kind.equals("Invoker") && !kind.equals("Overwrite");
-                        verifyHandler(targets, selectors, ann, refmap, mix, handler.name + handler.desc, optional);
+                        // TOP CE and TheOneSmeagle expose different signatures for the same render pass.
+                        String family = null;
+                        if (optional && mix.endsWith("/theoneprobe/TopOverlayMixin")) {
+                            family = switch (handler.name) {
+                                case "polyglot$begin", "polyglot$beginFading" -> "render HEAD";
+                                case "polyglot$guard", "polyglot$guardFading" -> "render guard";
+                                default -> null;
+                            };
+                        }
+                        int hits = verifyHandler(targets, selectors, ann, refmap, mix, handler.name + handler.desc, optional, family != null);
+                        if (family != null) variantHits.merge(family, hits, Integer::sum);
                     } else {
                         for (String target : targets.keySet()) for (String selector : selectors)
                             compare(jar, new Hook(target, selector, kind, mix));
                     }
                 }
             }
+            variantHits.forEach((family, hits) -> {
+                System.out.println(mix + " " + family + " hits=" + hits);
+                if (hits == 0) fail(mix + " " + family + " has no matching handler");
+            });
         }
     }
 
-    void verifyHandler(Map<String, ClassNode> targets, List<String> selectors, AnnotationNode ann,
-                       JsonObject ref, String mix, String handler, boolean optional) {
+    int verifyHandler(Map<String, ClassNode> targets, List<String> selectors, AnnotationNode ann,
+                       JsonObject ref, String mix, String handler, boolean optional, boolean grouped) {
         List<String> misses = new ArrayList<>();
         List<String> invokes = new ArrayList<>();
         for (Object point : values(ann, "at")) {
@@ -278,8 +293,9 @@ public class MatrixInspector {
             if (!matched) misses.add(source + " missing " + selectors);
         }
         // Optional handlers can cover alternative targets, but a completely unbound handler is a matrix gap.
-        if (optional && totalHits == 0) fail(mix + "#" + handler + " totalHits=0: " + String.join(", ", misses));
+        if (optional && !grouped && totalHits == 0) fail(mix + "#" + handler + " totalHits=0: " + String.join(", ", misses));
         if (!optional) for (String miss : misses) fail(mix + "#" + handler + " " + miss);
+        return totalHits;
     }
 
     void compare(ZipFile jar, Hook other) {
