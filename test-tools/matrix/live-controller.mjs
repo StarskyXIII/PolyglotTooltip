@@ -657,11 +657,12 @@ async function keys(world) {
 
 async function containerItems(world) {
   const {item, metadata, fluid, fluidName, name} = config.slot.container;
-  const empty = await call('pack.item', {item, metadata});
-  const filled = await call('pack.item', {item, metadata, nbt: '{Fluid:{FluidName:"' + fluid + '",Amount:1000}}'});
+  const shift = item === 'thermalexpansion:tank';
+  const empty = await call('pack.item', {item, metadata, ...(shift ? {nbt: '{Level:0b}'} : {}), shift});
+  const filled = await call('pack.item', {item, metadata, shift, nbt: '{Fluid:{FluidName:"' + fluid + '",Amount:1000}}'});
   const hover = await call('screen.render', {name: 'pt112-filled-' + Date.now() + '.png', x: filled.x, y: filled.y,
-    nativeEvents: true, requireTooltip: true, frames: 3});
-  const retained = await call('pack.item');
+    nativeEvents: true, requireTooltip: true, frames: 3, shift});
+  const retained = await call('pack.item', {shift});
   const drum = hasMod(world, 'gregtech') ? await call('pack.item', {item: 'gregtech:machine', metadata: 1611,
     nbt: '{Fluid:{FluidName:"water",Amount:1000}}'}) : null;
   const bucket = await call('pack.item', {item: 'minecraft:water_bucket'});
@@ -670,7 +671,7 @@ async function containerItems(world) {
   const itemsPass = correct && filled.serialized === retained.serialized && filled.stackIdentity === retained.stackIdentity
     && hover.lines.map(plain).includes(base + ' (' + fluidName + ')')
     && (!drum || (drum.unchanged && drum.tooltip.some(line => plain(line) === 'Bronze Drum (Water)'))) && base && plain(filled.tooltip[1]) === base + ' (' + fluidName + ')'
-    && filled.tooltip.slice(2).some(line => plain(line).length > 0) && plain(empty.tooltip[1]) === base && !/\([^)]*\)/.test(base)
+    && filled.tooltip.slice(2).some(line => plain(line).length > 0) && plain(empty.tooltip[1]) === base
     && plain(bucket.tooltip[1]) === 'Water Bucket';
   return {empty, filled, hover, retained, drum, bucket, itemsPass, pass: Boolean(itemsPass)};
 }

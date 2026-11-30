@@ -33,6 +33,23 @@ public final class PackProbe {
 
     private PackProbe() {}
 
+    // CoFH reads LWJGL's polled key state while drawing its detailed portable tank tooltip.
+    // Scope the simulated modifier to one synchronous client-thread call.
+    static final class Shift implements AutoCloseable {
+        private final java.nio.ByteBuffer keys;
+        private final byte previous;
+
+        Shift(boolean pressed) throws Exception {
+            keys = pressed ? (java.nio.ByteBuffer) NativeAccess.get(org.lwjgl.input.Keyboard.class, "keyDownBuffer") : null;
+            previous = keys == null ? 0 : keys.get(org.lwjgl.input.Keyboard.KEY_LSHIFT);
+            if (keys != null) keys.put(org.lwjgl.input.Keyboard.KEY_LSHIFT, (byte) 1);
+        }
+
+        public void close() {
+            if (keys != null) keys.put(org.lwjgl.input.Keyboard.KEY_LSHIFT, previous);
+        }
+    }
+
     public static JsonObject item(JsonObject params) throws Exception {
         Minecraft client = Minecraft.func_71410_x();
         if (params.has("item")) {
@@ -56,7 +73,9 @@ public final class PackProbe {
         result.addProperty("nbt", String.valueOf(retainedItem.func_77978_p()));
         result.addProperty("nativeName", retainedItem.func_82833_r());
         result.addProperty("rawNativeName", net.minecraft.client.resources.I18n.func_135052_a(retainedItem.func_77973_b().func_77667_c(retainedItem) + ".name"));
-        result.add("tooltip", GSON.toJsonTree(retainedItem.func_82840_a(client.field_71439_g, ITooltipFlag.TooltipFlags.NORMAL)));
+        try (Shift ignored = new Shift(params.has("shift") && params.get("shift").getAsBoolean())) {
+            result.add("tooltip", GSON.toJsonTree(retainedItem.func_82840_a(client.field_71439_g, ITooltipFlag.TooltipFlags.NORMAL)));
+        }
         result.addProperty("serialized", before.toString());
         result.addProperty("unchanged", before.equals(retainedItem.func_77955_b(new NBTTagCompound())));
         result.addProperty("stackIdentity", System.identityHashCode(retainedItem));

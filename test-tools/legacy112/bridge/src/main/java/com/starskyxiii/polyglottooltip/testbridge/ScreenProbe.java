@@ -15,7 +15,7 @@ public final class ScreenProbe {
     private static GuiScreen screen;
     private static String name;
     private static int mouseX, mouseY;
-    private static boolean rendered;
+    private static boolean rendered, shift;
     private static JsonObject inheritedBefore, inheritedChanged, inheritedAfter;
     private static boolean inherited;
     private static boolean nativeEvents, innerDraw, requireTooltip, innerCanceled;
@@ -41,6 +41,7 @@ public final class ScreenProbe {
         int count = params.has("frames") ? params.get("frames").getAsInt() : 1;
         if (count < 1 || count > 1200 || count > 1 && (!params.has("nativeEvents") || !params.get("nativeEvents").getAsBoolean()))
             throw new IllegalArgumentException("Use 1..1200 native frames");
+        shift = params.has("shift") && params.get("shift").getAsBoolean();
         screen = requestedScreen;
         name = filename;
         mouseX = x;
@@ -85,7 +86,7 @@ public final class ScreenProbe {
             TooltipProbe.events.clear();
             TooltipProbe.capturing = true;
             innerDraw = true;
-            try {
+            try (PackProbe.Shift ignored = new PackProbe.Shift(shift)) {
                 IntegrationWidgetProbe.beforeFrame(screen, mouseX, mouseY, event.getRenderPartialTicks());
                 net.minecraftforge.client.ForgeHooksClient.drawScreen(screen, mouseX, mouseY, event.getRenderPartialTicks());
             } finally { innerDraw = false; TooltipProbe.capturing = false; }
