@@ -303,7 +303,11 @@ async function aeLabels() {
   const english = candidates.map(key => keys.keys[key] && keys.keys[key].dictionary && keys.keys[key].dictionary.en_us).find(Boolean);
   const word = english && plain(english).toLowerCase().split(/\s+/).find(part => part.length > 2 && !lower(entry.label).includes(part));
   // Older AE2-UEL builds send the label already localized on the server, so there is no key to look up.
-  if (!english && entry.raw === entry.label) return {integration: 'ae2', applicable: false, pass: false, reason: 'label sent without a key', before, keys};
+  if (!english && entry.raw === entry.label && !('searchFieldNames' in before.queries)) {
+    const furnace = (await call('probe.coreItem', {keys: ['tile.furnace.name'], languages: []})).keys['tile.furnace.name'];
+    return {integration: 'ae2', nameSearchApplicable: false, pass: plain(entry.label) === plain(furnace.standard),
+      reason: 'This terminal only exposes input and output filters; the server supplied the localized furnace label.', before, keys};
+  }
   if (!word) return {integration: 'ae2', pass: false, error: 'no secondary label word', before, keys};
   await call('ae.interface', {focus: 'searchFieldNames'});
   await call('input.key', {key: 14, repeat: 64});
