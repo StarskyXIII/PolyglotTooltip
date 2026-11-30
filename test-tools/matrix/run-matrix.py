@@ -380,7 +380,8 @@ def main():
                 if problems:
                     raise ValueError(', '.join(problems))
                 updated[key][mode] = current
-                rows.append(f'| {label} | Coverage diff | PASS |')
+                diff_status = 'PASS' if mode in previous[key] else 'Initial measurement'
+                rows.append(f'| {label} | Coverage diff | {diff_status} |')
             except Exception as error:
                 failed = True
                 rows.append(f'| {label} | Run | FAIL {str(error).replace(chr(10), " ")} |')
