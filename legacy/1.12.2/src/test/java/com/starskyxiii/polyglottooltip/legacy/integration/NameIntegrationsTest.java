@@ -3,10 +3,14 @@ package com.starskyxiii.polyglottooltip.legacy.integration;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Properties;
 import java.util.function.Predicate;
 
 import org.junit.Test;
@@ -61,6 +65,23 @@ public class NameIntegrationsTest {
             assertTrue(entry, modids.indexOf(entry) < modids.indexOf("generic-composite=null"));
         }
         assertTrue(modids.indexOf("generic-bare-key=null") < modids.indexOf("generic-format=null"));
+    }
+
+    @Test
+    public void alchemistryAndAbyssalCraftHaveLocalizedConfigLabels() throws IOException {
+        for (String locale : Arrays.asList("en_us", "zh_tw")) {
+            String path = "/assets/polyglottooltip/lang/" + locale + ".lang";
+            Properties labels = new Properties();
+            try (InputStreamReader reader = new InputStreamReader(getClass().getResourceAsStream(path), StandardCharsets.UTF_8)) {
+                labels.load(reader);
+            }
+            for (String id : Arrays.asList("names-alchemistry", "names-abyssalcraft")) {
+                for (String suffix : Arrays.asList("", ".tooltip")) {
+                    String key = "polyglottooltip.config.integrations." + id + suffix;
+                    assertTrue(locale + " " + key, !labels.getProperty(key, "").trim().isEmpty());
+                }
+            }
+        }
     }
 
     @Test
