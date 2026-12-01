@@ -2,29 +2,18 @@
 
 The mod itself has no export command. For translation diagnostics, the 1.12.2 devbridge (`test-tools/legacy112/bridge`) provides `probe.nameExport`. It writes each ingredient's primary name and the secondary name the mod resolves for every configured language to a TSV file, together with the layer or resolver that produced the name and the reason when a language has none. It reads the mod's own resolvers, so the file shows what tooltips and searches use in that game session.
 
-## Run it on a PT-Matrix clone
+## Export names from a fixture
 
-Build the mod and the bridge first:
+Build the mod and the bridge from the repository root.
 
 ```powershell
-Set-Location legacy/1.12.2
-..\..\gradlew.bat build :devbridge:build --no-daemon --console=plain --offline
+.\gradlew.bat -p legacy/1.12.2 build :devbridge:build --no-daemon --offline
 ```
 
-Then run the `export` scenario of `core-check.py` from the repository root:
+Start a [1.12.2 fixture](../../test-tools/TESTING-ENV.md) with the desired mods and open a world. For a large ingredient catalog, pass `--jvm-arg=-Dclientdevbridge.timeoutSeconds=600` to the fixture launcher. From the repository root in Git Bash, call the bridge on the fixture's port (default 19122).
 
 ```text
-python test-tools/legacy112/diagnostics/core-check.py <pack|instance-name> <attempt> --scenario export --report <report> [--export-source auto|jei|creative]
-```
-
-`core-check.py` installs the jar and the passive bridge in the clone, opens a throwaway world, calls `probe.nameExport` and restores the clone afterwards. The TSV is moved to `docs/research/legacy112/<report>/run-<attempt>/names-<attempt>.tsv`; `export.json` in the same directory records the summary. The same rules apply as for the other `core-check.py` scenarios: the clone must not be running, port 19594 must be free, and only `PT-Matrix-*` clones are used unless an instance name is given.
-
-## Call it directly
-
-In any game with the bridge enabled (for example a `test-tools/legacy112/launch.py` fixture), call the method from Git Bash while a world is open:
-
-```text
-node test-tools/legacy112/call.mjs 19594 probe.nameExport '{"source":"auto","file":"names-nova.tsv"}'
+node test-tools/legacy112/call.mjs 19122 probe.nameExport '{"source":"auto","file":"names.tsv"}'
 ```
 
 | Parameter | Default | Meaning |

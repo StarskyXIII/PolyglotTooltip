@@ -1,6 +1,6 @@
 import path from 'node:path';
 import {Bridge} from '../name-audit/runner/bridge.mjs';
-import {read, save, sameOwned, pause} from '../legacy112/name-table/runtime-common.mjs';
+import {read, save, sameOwned, pause} from './runtime-common.mjs';
 
 const [run] = process.argv.slice(2);
 const config = await read(path.join(run, 'config.json')), owner = await read(path.join(run, 'process.json'));
