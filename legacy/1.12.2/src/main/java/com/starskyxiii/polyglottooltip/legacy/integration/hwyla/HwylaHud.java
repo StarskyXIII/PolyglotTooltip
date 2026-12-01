@@ -1,7 +1,7 @@
 package com.starskyxiii.polyglottooltip.legacy.integration.hwyla;
 
-import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Function;
 
 import com.starskyxiii.polyglottooltip.legacy.Config;
 import com.starskyxiii.polyglottooltip.legacy.integration.IntegrationGuard;
@@ -12,31 +12,40 @@ import com.starskyxiii.polyglottooltip.legacy.minecraft.SecondaryNames;
 import mcp.mobius.waila.api.IWailaCommonAccessor;
 import mcp.mobius.waila.api.event.WailaTooltipEvent;
 import net.minecraft.entity.Entity;
+import net.minecraftforge.fml.common.eventhandler.EventPriority;
+import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 
 public final class HwylaHud {
-    private HwylaHud() {}
+    private final Function<IWailaCommonAccessor, List<String>> resolve;
 
-    public static List<String> tip(WailaTooltipEvent event) {
-        List<String> tip = event.getCurrentTip();
-        IntegrationGuard guard = HwylaIntegration.active;
-        if (guard == null || tip == null || tip.isEmpty()) {
-            return tip;
-        }
-        return guard.call(() -> withNames(tip, event.getAccessor()), tip);
+    HwylaHud() {
+        this(accessor -> names(accessor).names());
     }
 
-    private static List<String> withNames(List<String> tip, IWailaCommonAccessor accessor) {
-        if (accessor == null) {
-            return tip;
+    HwylaHud(Function<IWailaCommonAccessor, List<String>> resolve) {
+        this.resolve = resolve;
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public void onTooltip(WailaTooltipEvent event) {
+        IntegrationGuard guard = HwylaIntegration.active;
+        if (guard != null) {
+            guard.run(() -> insertNames(event));
         }
-        List<String> lines = HudLines.compose(names(accessor).names(), Config.settings().hudPrefix(), tip);
-        if (lines.isEmpty()) {
-            return tip;
+    }
+
+    private void insertNames(WailaTooltipEvent event) {
+        List<String> tip = event.getCurrentTip();
+        IWailaCommonAccessor accessor = event.getAccessor();
+        if (tip == null || tip.isEmpty() || accessor == null) {
+            return;
         }
-        List<String> result = new ArrayList<>(tip.size() + lines.size());
-        result.addAll(tip);
-        result.addAll(1, lines);
-        return result;
+        List<String> lines = HudLines.compose(resolve.apply(accessor), Config.settings().hudPrefix(), tip);
+        // A configured prefix can include literal text as well as color codes.
+        lines.removeAll(tip);
+        if (!lines.isEmpty()) {
+            tip.addAll(1, lines);
+        }
     }
 
     private static SecondaryNames names(IWailaCommonAccessor accessor) {

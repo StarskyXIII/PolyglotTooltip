@@ -74,6 +74,7 @@ dependencies {
     bundled('com.github.houbb:nlp-common:0.0.5') { transitive = false }
     testImplementation('zone.rong:mixinbooter:10.6') { transitive = false }
     testImplementation('curse.maven:theoneprobe-885670:8896757') { transitive = false }
+    testImplementation('curse.maven:hwyla-253449:2568751') { transitive = false }
     testImplementation('curse.maven:had-enough-items-557549:7387686') { transitive = false }
     testImplementation 'junit:junit:4.13.2'
 }
@@ -81,7 +82,6 @@ dependencies {
 renamer.enableMixinRefmaps {
     config 'polyglottooltip.jei.mixins.json'
     config 'polyglottooltip.top.mixins.json'
-    config 'polyglottooltip.hwyla.mixins.json'
     config 'polyglottooltip.ae2.mixins.json'
     config 'polyglottooltip.rs.mixins.json'
     config 'polyglottooltip.carbonconfig.mixins.json'

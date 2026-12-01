@@ -20,7 +20,6 @@ public class MixinInvariantsTest {
             "theoneprobe.TopOverlayMixin#polyglot$render(Lmcjty/theoneprobe/apiimpl/ProbeInfo;"
                     + "Lmcjty/theoneprobe/api/IOverlayStyle;DDLmcjty/theoneprobe/api/IElement;"
                     + "Lmcjty/theoneprobe/api/ProbeMode;Lnet/minecraft/util/math/RayTraceResult;DD)V",
-            "hwyla.HwylaTooltipMixin#polyglot$tip(Lmcp/mobius/waila/api/event/WailaTooltipEvent;)Ljava/util/List;",
             "jei.JeiTooltipStringsMixin#polyglot$searchTooltip(Lmezz/jei/api/ingredients/IIngredientRenderer;"
                     + "Lnet/minecraft/client/Minecraft;Ljava/lang/Object;Lnet/minecraft/client/util/ITooltipFlag;)Ljava/util/List;",
             "carbonconfig.CarbonConfigArraySaveMixin#polyglot$save(Ljava/util/List;ILjava/lang/Object;"
