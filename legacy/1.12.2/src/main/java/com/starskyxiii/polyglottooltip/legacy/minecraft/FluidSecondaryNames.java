@@ -35,6 +35,11 @@ public final class FluidSecondaryNames {
         return of(stack, SecondaryLanguages.dictionaries());
     }
 
+    public static String forDictionary(FluidStack stack, SecondaryDictionary dictionary) {
+        String language = dictionary.languageCode();
+        return of(stack, Collections.singletonMap(language, dictionary.withoutFallback())).get(language);
+    }
+
     static SecondaryNames forContainer(FluidStack stack, String primary, Settings settings) {
         Map<String, SecondaryDictionary> dictionaries = new LinkedHashMap<>();
         SecondaryLanguages.dictionaries().forEach((code, dictionary) ->

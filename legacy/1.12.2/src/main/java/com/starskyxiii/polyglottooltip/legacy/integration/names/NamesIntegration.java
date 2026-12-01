@@ -1,6 +1,9 @@
 package com.starskyxiii.polyglottooltip.legacy.integration.names;
 
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.IllegalFormatException;
+import java.util.Locale;
 import java.util.Collections;
 import java.util.List;
 import java.util.function.Function;
@@ -40,6 +43,14 @@ public final class NamesIntegration implements Integration {
     public static final String EXTRAUTILS2_MODID = "extrautils2";
     public static final String ENDERIO_ID = "names-enderio";
     public static final String ENDERIO_MODID = "enderio";
+    public static final String OPENBLOCKS_ID = "names-openblocks";
+    public static final String OPENBLOCKS_MODID = "openblocks";
+    public static final String TWILIGHTFOREST_ID = "names-twilightforest";
+    public static final String TWILIGHTFOREST_MODID = "twilightforest";
+    public static final String BLOODMAGIC_ID = "names-bloodmagic";
+    public static final String BLOODMAGIC_MODID = "bloodmagic";
+    public static final String IE_ID = "names-immersiveengineering";
+    public static final String IE_MODID = "immersiveengineering";
     public static final String TCONSTRUCT_ID = "names-tconstruct";
     public static final String TCONSTRUCT_MODID = "tconstruct";
     public static final String AE2_ID = "names-ae2";
@@ -172,6 +183,22 @@ public final class NamesIntegration implements Integration {
         return reflective(ABYSSALCRAFT_ID, ABYSSALCRAFT_MODID, guard, AbyssalCraftNameResolver::new);
     }
 
+    public static NamesIntegration openBlocks(IntegrationGuard guard) {
+        return reflective(OPENBLOCKS_ID, OPENBLOCKS_MODID, guard, OpenBlocksNameResolver::new);
+    }
+
+    public static NamesIntegration twilightForest(IntegrationGuard guard) {
+        return reflective(TWILIGHTFOREST_ID, TWILIGHTFOREST_MODID, guard, TwilightForestNameResolver::new);
+    }
+
+    public static NamesIntegration bloodMagic(IntegrationGuard guard) {
+        return reflective(BLOODMAGIC_ID, BLOODMAGIC_MODID, guard, BloodMagicNameResolver::new);
+    }
+
+    public static NamesIntegration immersiveEngineering(IntegrationGuard guard) {
+        return reflective(IE_ID, IE_MODID, guard, ImmersiveEngineeringNameResolver::new);
+    }
+
     private interface Factory {
         CheckedResolver create(IntegrationGuard guard) throws ReflectiveOperationException;
     }
@@ -223,6 +250,50 @@ public final class NamesIntegration implements Integration {
 
         abstract ResolvedName name(ItemStack stack, String shown, Function<String, String> primary,
                                    SecondaryDictionary dict) throws ReflectiveOperationException;
+
+        static Class<?> modClass(String name) throws ClassNotFoundException {
+            return Class.forName(name, false, NamesIntegration.class.getClassLoader());
+        }
+
+        static String render(String format, Object argument) {
+            if (format == null || argument == null) {
+                return null;
+            }
+            try {
+                return String.format(Locale.ROOT, format, argument);
+            } catch (IllegalFormatException error) {
+                return null;
+            }
+        }
+
+        static ResolvedName formatted(String shown, String template, Object child, Object translated,
+                                      Function<String, String> primary, SecondaryDictionary dict) {
+            String name = NameParts.checked(shown, render(primary.apply(template), child),
+                    () -> render(dict.get(template), translated));
+            if (name == null) {
+                return null;
+            }
+            return dict.hasOwnKey(template) ? ResolvedName.of(name) : ResolvedName.of(name, Collections.singletonList(name));
+        }
+
+        static ResolvedName formattedKey(String shown, String template, String key, String fallback,
+                                         Function<String, String> primary, SecondaryDictionary dict) {
+            String child = primary.apply(key);
+            if (child == null || key.equals(child)) {
+                child = fallback;
+            }
+            String translated = dict.get(key);
+            if (translated == null || key.equals(translated)) {
+                translated = fallback == null ? child : fallback;
+            }
+            ResolvedName name = formatted(shown, template, child, translated, primary, dict);
+            if (name == null || dict.hasOwnKey(key) || (fallback != null && dict.get(key) == null)) {
+                return name;
+            }
+            List<String> missing = new ArrayList<>(name.untranslated());
+            missing.add(translated);
+            return ResolvedName.of(name.name(), missing);
+        }
 
         static ResolvedName translation(String key, SecondaryDictionary dict) {
             String value = dict.get(key);
