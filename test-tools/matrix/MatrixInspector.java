@@ -5,6 +5,8 @@ import org.objectweb.asm.tree.*;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.*;
 import java.util.regex.*;
 import java.util.concurrent.*;
@@ -29,6 +31,13 @@ public class MatrixInspector {
     final Map<String,String> supers = new HashMap<>();
     final Set<String> controlOwners = new TreeSet<>(), dynamicOwners = new TreeSet<>(), fluidOwners = new TreeSet<>();
     int failures, checked;
+    final String slotId;
+    final JsonObject gaps;
+
+    MatrixInspector(String slotId, JsonObject gaps) {
+        this.slotId = slotId;
+        this.gaps = gaps;
+    }
     final Set<String> collisions = new HashSet<>();
 
     void fail(String message) { failures++; System.out.println("FAIL " + message); }
@@ -202,7 +211,11 @@ public class MatrixInspector {
                 targets.put(target, own && classes.containsKey(target) ? node(classes.get(target), target, 0) : null);
             }
             if (own && targets.values().stream().allMatch(Objects::isNull)) {
-                fail(mix + " target class missing " + String.join(", ", targets.keySet()));
+                String target = String.join(", ", targets.keySet());
+                JsonObject gap = gaps.getAsJsonObject(target);
+                if (targets.size() == 1 && acceptsMissingTarget(gap, mix))
+                    System.out.println("KNOWN_ACCEPTED " + target + " " + gap.get("reason").getAsString());
+                else fail(mix + " target class missing " + target);
                 continue;
             }
             Map<String, Integer> variantHits = new TreeMap<>();
@@ -306,7 +319,25 @@ public class MatrixInspector {
             if (collisions.add(risk)) System.out.println("COLLISION_RISK " + risk);
         }
     }
-    void report(JsonObject slot, JsonObject gaps) {
+    boolean acceptsMissingTarget(JsonObject gap, String mix) throws IOException {
+        if (gap == null || !gap.has("mixin") || !mix.equals(gap.get("mixin").getAsString())
+                || !slotId.equals(gap.get("slot").getAsString())
+                || classes.containsKey(gap.get("absentClass").getAsString())) return false;
+        String jarName = gap.get("jar").getAsString();
+        String marker = gap.get("marker").getAsString();
+        for (ZipFile jar : configs.keySet()) {
+            if (!filename(jar).equals(jarName) || jar.getEntry(marker) == null) continue;
+            try {
+                byte[] hash = MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(Path.of(jar.getName())));
+                return HexFormat.of().formatHex(hash).equals(gap.get("sha256").getAsString());
+            } catch (NoSuchAlgorithmException e) {
+                throw new AssertionError(e);
+            }
+        }
+        return false;
+    }
+
+    void report(JsonObject slot) {
         // Some forks omit or reuse metadata. Recognize the APIs the product actually targets.
         Map<String,String> markers = Map.of(
                 "mcjty/theoneprobe/rendering/OverlayRenderer", "theoneprobe",
@@ -359,7 +390,7 @@ public class MatrixInspector {
 
     public static void main(String[] args) throws Exception {
         try (ZipFile product=new ZipFile(args[0]); var files=Files.list(Path.of(args[1]))) {
-            MatrixInspector scan=new MatrixInspector();
+            MatrixInspector scan=new MatrixInspector(args[3], JsonParser.parseString(Files.readString(Path.of(args[4]))).getAsJsonObject());
             try {
                 Map<ZipFile, Future<List<String>>> pending = new LinkedHashMap<>();
                 ExecutorService pool = Executors.newFixedThreadPool(Math.min(6, Runtime.getRuntime().availableProcessors()));
@@ -375,8 +406,7 @@ public class MatrixInspector {
                 } finally {
                     pool.shutdownNow();
                 }
-                scan.report(JsonParser.parseString(Files.readString(Path.of(args[2]))).getAsJsonObject().getAsJsonObject(args[3]),
-                        JsonParser.parseString(Files.readString(Path.of(args[4]))).getAsJsonObject());
+                scan.report(JsonParser.parseString(Files.readString(Path.of(args[2]))).getAsJsonObject().getAsJsonObject(args[3]));
                 for (ZipEntry e : Collections.list(product.entries())) if (e.getName().matches("polyglottooltip\\..+\\.mixins\\.json"))
                     scan.inspect(product,e.getName(),true);
                 for (var item : scan.configs.entrySet()) for (String cfg : item.getValue()) scan.inspect(item.getKey(),cfg,false);

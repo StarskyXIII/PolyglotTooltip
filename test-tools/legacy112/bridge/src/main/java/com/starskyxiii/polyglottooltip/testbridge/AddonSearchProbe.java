@@ -38,7 +38,11 @@ public final class AddonSearchProbe {
         Minecraft client = Minecraft.func_71410_x();
         if (client.field_71439_g == null) throw new IllegalStateException("Expected live player");
         lazySlots.clear(); applications = 0;
-        if (Loader.isModLoaded("betterp2p")) {
+        boolean loaded = Loader.isModLoaded("betterp2p");
+        boolean noTypeSearch = loaded
+                && AddonSearchProbe.class.getResource("/com/projecturanus/betterp2p/BetterP2P.class") == null
+                && AddonSearchProbe.class.getResource("/com/projecturanus/enhancedp2p/client/gui/GuiAdvancedMemoryCard.class") != null;
+        if (loaded && !noTypeSearch) {
             p2pProxy = NativeAccess.get(NativeAccess.type("com.projecturanus.betterp2p.BetterP2P"), "proxy");
             List<?> types = (List<?>) NativeAccess.call(p2pProxy, "getP2PTypeList");
             List<Object> entries = new ArrayList<>(); int position = 0;
@@ -77,7 +81,9 @@ public final class AddonSearchProbe {
             Object action = Proxy.newProxyInstance(callback.getClassLoader(), new Class<?>[]{callback}, (proxy, method, args) -> { if (method.getName().equals("onApply")) applications++; return null; });
             nee = NativeAccess.create("com.github.vfyjxf.nee.client.gui.IngredientSwitcherWidget", 10, 10, 100, 110, candidates, screen, screen.field_147002_h.field_75151_b.get(0), action);
         }
-        return observe();
+        JsonObject result = observe();
+        if (noTypeSearch) result.addProperty("p2pStatus", "skipped_no_type_search");
+        return result;
     }
 
     public static JsonObject query(JsonObject params) throws Exception {

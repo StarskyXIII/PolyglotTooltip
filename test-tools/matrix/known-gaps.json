@@ -1,4 +1,13 @@
 {
+  "com/projecturanus/betterp2p/client/gui/Filter$5": {
+    "slot": "dj2",
+    "mixin": "com/starskyxiii/polyglottooltip/legacy/mixin/betterp2p/BetterP2PTypeSearchMixin",
+    "jar": "betterp2p-1.12.2-1.2.3-extended_life.jar",
+    "sha256": "d29c8bad54aeed335bc294df192b6703a987e4da8a144de577bfa27b5016f14f",
+    "marker": "com/projecturanus/enhancedp2p/client/gui/GuiAdvancedMemoryCard.class",
+    "absentClass": "com/projecturanus/betterp2p/BetterP2P",
+    "reason": "This enhancedp2p version filters player-defined displayName only. P2PInfo has no TunnelInfo and the GUI has no @type search."
+  },
   "spark": {
     "reason": "The profiler has no translated HUD, terminal, key search or container surface."
   },

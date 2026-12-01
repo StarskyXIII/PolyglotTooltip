@@ -400,6 +400,9 @@ async function addonSearch(world) {
     result.betterp2p = expectation('betterp2p', observed.p2p.rows.length > 0 && types.size === 1 && !nativeHit,
       {query, rows: observed.p2p.rows, types: observed.p2p.types});
     await call('addon.search.query', {owner: 'p2p', query: ''});
+  } else if (setup.p2pStatus === 'skipped_no_type_search') {
+    result.betterp2p = expectation('betterp2p', config.slot.betterp2pSearch === setup.p2pStatus,
+      {status: setup.p2pStatus});
   }
   if (setup.lazy) {
     const observed = await call('addon.search.query', {owner: 'lazy', query: 'diamond'});
