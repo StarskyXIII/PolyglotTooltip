@@ -17,7 +17,7 @@ plugins {
 val legacyShade = configurations.create("legacyShade")
 
 val modId = "polyglottooltip"
-val modVersion = "2.1"
+val modVersion = providers.gradleProperty("modVersion").get()
 
 stonecutter {
     replacements.string(false, "minecraft_identifier") {

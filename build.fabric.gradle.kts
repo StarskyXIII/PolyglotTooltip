@@ -6,7 +6,7 @@ plugins {
 }
 
 val modId = "polyglottooltip"
-val modVersion = "2.1"
+val modVersion = providers.gradleProperty("modVersion").get()
 val requiredJava = if (sc.current.parsed > "1.20.1") 21 else 17
 
 stonecutter {

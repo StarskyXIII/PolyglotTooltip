@@ -6,7 +6,7 @@ plugins {
 }
 
 val modId = "polyglottooltip"
-val modVersion = "2.1"
+val modVersion = providers.gradleProperty("modVersion").get()
 
 stonecutter {
     for (marker in listOf(

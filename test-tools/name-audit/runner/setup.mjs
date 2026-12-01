@@ -53,7 +53,7 @@ export async function prepare() {
   const companion = path.join(root, 'companion/build/libs/polyglot-name-audit-1.21.1-neoforge-0.1.0.jar');
   const product = path.resolve(root, config.productJar);
   artifacts.push({id: 'polyglotnameaudit', version: '0.1.0', source: companion, file: path.basename(companion), sha256: await hashFile(companion)});
-  artifacts.push({id: 'polyglottooltip', version: '2.0', source: product, file: path.basename(product), sha256: await hashFile(product)});
+  artifacts.push({id: 'polyglottooltip', version: '2.2', source: product, file: path.basename(product), sha256: await hashFile(product)});
   assert.equal(new Set(artifacts.map(a => a.file)).size, artifacts.length, 'Duplicate artifact filenames');
   return {config, lock, artifacts};
 }

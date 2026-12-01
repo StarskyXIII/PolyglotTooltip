@@ -1,9 +1,10 @@
 # Release to CurseForge
 
-1. Set the mod version in the loader build scripts and add `changelogs/<version>.md`.
-2. Push the release commit to `main`, or run **Build** manually on `main`. This is the build-only step. It runs the Stonecutter matrix and produces one `curseforge-release` bundle containing the production JARs, the changelog, and `release.json` with the commit and SHA-256 checksums.
-3. Review the successful Build run's summary and bundle. Then run **Publish to CurseForge** on `main` with that Build run ID and the desired CurseForge release type. The publish workflow checks that the run built the same commit and uploads the verified JARs with the bundled changelog. Bundles are retained for 14 days.
+1. Set the modern mod version in `gradle.properties`. Match it in the 1.12.2 build, mod annotation and `mcmod.info`. Write modern release notes in `changelogs/<version>.md` and Forge 1.12.2 notes in `changelogs/<version>-1.12.2.md`.
+2. Push the release commit to `main`, or run **Build** manually on that branch. The build stages nine Stonecutter targets and Forge 1.12.2 together. Its `curseforge-release` artifact contains ten production JARs, `changelog.md`, `changelog-1.12.2-forge.md` and `release.json`. The manifest records the commit, JAR checksum and changelog filename and checksum for each target.
+3. Review the successful Build run's ten-JAR summary and both changelogs. Within the 14-day artifact retention period, run **Publish to CurseForge** on the same `main` commit and enter the Build run ID.
+4. Choose `target_scope` (`all`, `modern` or `legacy`). Select `release_type` for modern targets and `legacy_release_type` for Forge 1.12.2. Both default to `beta`. For a stable modern release alongside a legacy beta, select `all`, `release` and `beta`, respectively. Every scope verifies the entire bundle before uploading the selected files with their own changelogs.
 
-Set the repository variable `CURSEFORGE_PROJECT_ID` to `1485078` and the repository secret `CURSEFORGE_TOKEN` to an author API token that can upload files to the project. Only the manual publish workflow uses the token. Fabric files declare Fabric API as required.
+Set the repository variable `CURSEFORGE_PROJECT_ID` to `1485078` and the repository secret `CURSEFORGE_TOKEN` to an author API token with upload access. Only the manual publish workflow uses the token. Fabric builds declare Fabric API as required. The 1.12.2 Forge build declares MixinBooter as required.
 
 Each target uploads as a separate CurseForge file. The publish workflow summary records the file ID and URL. If some uploads fail, check CurseForge for those files before using **Re-run failed jobs** on the same publish run.

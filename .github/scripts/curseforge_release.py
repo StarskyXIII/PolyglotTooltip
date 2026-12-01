@@ -16,8 +16,11 @@ VERSION_PATTERN = r"\d+(?:\.\d+){1,2}(?:-(?:alpha|beta|rc)[.-]?\d+(?:\.\d+)?)?"
 JAR_METADATA = {"forge": "META-INF/mods.toml", "neoforge": "META-INF/neoforge.mods.toml"}
 ENTRY_CLASS = "com/starskyxiii/polyglottooltip/PolyglotTooltip.class"
 
+LEGACY = "1.12.2-forge"
+LEGACY_ENTRY_CLASS = "com/starskyxiii/polyglottooltip/legacy/PolyglotTooltipMod.class"
 
-def stonecutter_targets():
+
+def release_targets():
     settings = (ROOT / "settings.gradle.kts").read_text(encoding="utf-8")
     declarations = re.findall(
         r'^\s*version\("(?P<target>[\w.-]+)",\s*"(?P<minecraft>[\d.]+)"\)\.buildscript\s*=',
@@ -32,6 +35,7 @@ def stonecutter_targets():
         targets[target] = (minecraft, loader)
     if not targets:
         raise ValueError("No Stonecutter targets found.")
+    targets[LEGACY] = ("1.12.2", "forge")
     return targets
 
 
@@ -47,12 +51,16 @@ def release_file(jar, target, minecraft, loader):
     version = name[1]
     dependencies = ""
     with ZipFile(jar) as archive:
-        with archive.open(ENTRY_CLASS) as entry:
+        with archive.open(LEGACY_ENTRY_CLASS if target == LEGACY else ENTRY_CLASS) as entry:
             header = entry.read(8)
         if len(header) != 8 or header[:4] != b"\xca\xfe\xba\xbe":
             raise ValueError(f"Invalid mod entry class in {jar.name}")
         java = int.from_bytes(header[6:8], "big") - 44
-        if loader == "fabric":
+        if target == LEGACY:
+            mod, = json.loads(archive.read("mcmod.info"))
+            valid = java == 8 and (mod["modid"], mod["version"], mod["mcversion"]) == (MOD_ID, version, minecraft)
+            dependencies = "mixinbooter(required){curseforge:419286}"
+        elif loader == "fabric":
             mod = json.loads(archive.read("fabric.mod.json"))
             required = mod["depends"]
             valid = (mod["id"], mod["version"], mod["environment"]) == (MOD_ID, version, "client")
@@ -72,19 +80,31 @@ def release_file(jar, target, minecraft, loader):
             "java": str(java), "dependencies": dependencies, "sha256": sha256(jar)}
 
 
-def changelog(version):
-    source = ROOT / "changelogs" / f"{version}.md"
-    if not any(line.strip() and not line.lstrip().startswith("#")
-               for line in source.read_text(encoding="utf-8").splitlines()):
-        raise ValueError(f"Release notes are empty: {source.name}")
-    return source
+def changelogs(version):
+    sources = {
+        "changelog.md": ROOT / "changelogs" / f"{version}.md",
+        "changelog-1.12.2-forge.md": ROOT / "changelogs" / f"{version}-1.12.2.md",
+    }
+    for source in sources.values():
+        if not any(line.strip() and not line.lstrip().startswith("#")
+                   for line in source.read_text(encoding="utf-8").splitlines()):
+            raise ValueError(f"Release notes are empty: {source.name}")
+    return sources
 
 
-def manifest(records, source, commit):
+def common_version(records):
     versions = {record["version"] for record in records}
     if len(versions) != 1:
         raise ValueError(f"Production JAR versions disagree: {sorted(versions)}")
-    return {"commit": commit, "version": versions.pop(), "changelog_sha256": sha256(source), "targets": records}
+    return versions.pop()
+
+
+def manifest(records, commit, version, sources):
+    hashes = {name: sha256(source) for name, source in sources.items()}
+    for record in records:
+        name = "changelog-1.12.2-forge.md" if record["target"] == LEGACY else "changelog.md"
+        record.update(changelog_file=name, changelog_sha256=hashes[name])
+    return {"commit": commit, "version": version, "targets": records}
 
 
 def stage(artifacts, bundle, targets, commit):
@@ -95,12 +115,14 @@ def stage(artifacts, bundle, targets, commit):
         if len(jars) != 1:
             raise ValueError(f"Expected one production JAR for {target}, found {[jar.name for jar in jars]}.")
         records.append(release_file(jars[0], target, minecraft, loader))
-    source = changelog(records[0]["version"])
-    metadata = manifest(records, source, commit)
+    version = common_version(records)
+    sources = changelogs(version)
+    metadata = manifest(records, commit, version, sources)
     bundle.mkdir(parents=True)
     for entry in records:
         shutil.copyfile(artifacts / f"{MOD_ID}-{entry['target']}" / entry["file"], bundle / entry["file"])
-    shutil.copyfile(source, bundle / "changelog.md")
+    for name, source in sources.items():
+        shutil.copyfile(source, bundle / name)
     (bundle / "release.json").write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
     verify(bundle, targets, commit)
     if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
@@ -109,7 +131,8 @@ def stage(artifacts, bundle, targets, commit):
             stream.write("| Production JAR | Java | SHA-256 |\n| --- | --- | --- |\n")
             for entry in records:
                 stream.write(f"| `{entry['file']}` | {entry['java']} | `{entry['sha256']}` |\n")
-            stream.write("\n" + source.read_text(encoding="utf-8"))
+            for source in sources.values():
+                stream.write("\n" + source.read_text(encoding="utf-8") + "\n")
 
 
 def verify(bundle, targets, commit):
@@ -118,13 +141,15 @@ def verify(bundle, targets, commit):
     if not re.fullmatch(VERSION_PATTERN, version):
         raise ValueError("Invalid release bundle version.")
     jars = {target: bundle / f"{MOD_ID}-{target}-{version}.jar" for target in targets}
-    if {file.name for file in bundle.iterdir()} != {"release.json", "changelog.md", *(jar.name for jar in jars.values())}:
+    sources = changelogs(version)
+    if {file.name for file in bundle.iterdir()} != {"release.json", *sources, *(jar.name for jar in jars.values())}:
         raise ValueError("The release bundle does not contain exactly the expected files.")
     records = [release_file(jars[target], target, *variants) for target, variants in targets.items()]
-    expected = manifest(records, changelog(version), commit)
-    if expected != metadata or sha256(bundle / "changelog.md") != expected["changelog_sha256"]:
+    expected = manifest(records, commit, version, sources)
+    if expected != metadata or any(sha256(bundle / name) != sha256(source)
+                                   for name, source in sources.items()):
         raise ValueError("Release bundle metadata or checksums do not match.")
-    print(f"Verified {len(records)} production JARs and the changelog for {version} ({commit}).")
+    print(f"Verified {len(records)} production JARs and both changelogs for {version} ({commit}).")
     return metadata
 
 
@@ -134,19 +159,25 @@ def main():
     staging = commands.add_parser("stage")
     staging.add_argument("artifacts", type=Path)
     staging.add_argument("bundle", type=Path)
-    commands.add_parser("verify").add_argument("bundle", type=Path)
+    verifying = commands.add_parser("verify")
+    verifying.add_argument("bundle", type=Path)
+    verifying.add_argument("--scope", choices=("all", "modern", "legacy"), default="all")
     args = parser.parse_args()
     try:
         commit = os.environ["GITHUB_SHA"]
         if not re.fullmatch(r"[a-f0-9]{40}", commit):
             raise ValueError("Invalid GITHUB_SHA.")
-        targets = stonecutter_targets()
+        targets = release_targets()
         if args.command == "stage":
             stage(args.artifacts, args.bundle, targets, commit)
         else:
             verified = verify(args.bundle, targets, commit)
             if output := os.environ.get("GITHUB_OUTPUT"):
-                records = [dict(entry, changelog_sha256=verified["changelog_sha256"]) for entry in verified["targets"]]
+                records = verified["targets"]
+                if args.scope == "legacy":
+                    records = [record for record in records if record["target"] == LEGACY]
+                elif args.scope == "modern":
+                    records = [record for record in records if record["target"] != LEGACY]
                 with open(output, "a", encoding="utf-8") as stream:
                     stream.write(f"version={verified['version']}\ntargets={json.dumps(records, separators=(',', ':'))}\n")
     except (BadZipFile, KeyError, OSError, TypeError, ValueError) as error:

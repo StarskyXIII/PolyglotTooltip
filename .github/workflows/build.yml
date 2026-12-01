@@ -19,8 +19,14 @@ jobs:
           distribution: temurin
           java-version: '21'
       - uses: gradle/actions/setup-gradle@v4
-      - working-directory: legacy/1.12.2
-        run: bash ../../gradlew --no-daemon -Porg.gradle.java.installations.fromEnv=JAVA_HOME_8_X64 test :devbridge:test build
+      - id: legacy_production
+        working-directory: legacy/1.12.2
+        run: bash ../../gradlew --no-daemon -Porg.gradle.java.installations.fromEnv=JAVA_HOME_8_X64 test :devbridge:test build :exportProductionJarPath
+      - uses: actions/upload-artifact@v7
+        with:
+          name: polyglottooltip-1.12.2-forge
+          path: ${{ steps.legacy_production.outputs.path }}
+          if-no-files-found: error
 
   build:
     runs-on: ubuntu-latest
@@ -109,7 +115,7 @@ jobs:
           if-no-files-found: error
 
   release-bundle:
-    needs: build
+    needs: [build, legacy112]
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     steps:
@@ -121,6 +127,9 @@ jobs:
         with:
           pattern: polyglottooltip-*
           path: artifacts
+
+      - name: Test release packaging
+        run: python3 -m unittest discover -s .github/scripts
 
       - name: Verify and collect release files
         run: python3 .github/scripts/curseforge_release.py stage artifacts build/curseforge-release

@@ -1,5 +1,5 @@
 name: Publish to CurseForge
-run-name: CurseForge ${{ inputs.release_type }} from Build ${{ inputs.build_run_id }}
+run-name: CurseForge ${{ inputs.target_scope }} from Build ${{ inputs.build_run_id }}
 
 on:
   workflow_dispatch:
@@ -9,11 +9,24 @@ on:
         type: string
         required: true
       release_type:
-        description: CurseForge release type
+        description: Modern release type
         type: choice
         required: true
         default: beta
         options: [release, beta, alpha]
+
+      legacy_release_type:
+        description: Minecraft 1.12.2 Forge release type
+        type: choice
+        required: true
+        default: beta
+        options: [release, beta, alpha]
+      target_scope:
+        description: Targets to publish
+        type: choice
+        required: true
+        default: all
+        options: [all, modern, legacy]
 
 permissions:
   actions: read
@@ -66,7 +79,9 @@ jobs:
 
       - name: Verify release manifest and checksums
         id: verify
-        run: python3 .github/scripts/curseforge_release.py verify release
+        env:
+          SCOPE: ${{ inputs.target_scope }}
+        run: python3 .github/scripts/curseforge_release.py verify release --scope "$SCOPE"
 
   publish:
     needs: prepare
@@ -89,10 +104,11 @@ jobs:
         env:
           JAR: ${{ matrix.file }}
           JAR_SHA: ${{ matrix.sha256 }}
+          CHANGELOG: ${{ matrix.changelog_file }}
           CHANGELOG_SHA: ${{ matrix.changelog_sha256 }}
         run: |
           cd release
-          printf '%s  %s\n' "$JAR_SHA" "$JAR" "$CHANGELOG_SHA" changelog.md | sha256sum -c -
+          printf '%s  %s\n' "$JAR_SHA" "$JAR" "$CHANGELOG_SHA" "$CHANGELOG" | sha256sum -c -
 
       - name: Publish to CurseForge
         id: upload
@@ -103,8 +119,8 @@ jobs:
           files: release/${{ matrix.file }}
           name: PolyglotTooltip ${{ needs.prepare.outputs.version }} [${{ matrix.target }}]
           version: ${{ needs.prepare.outputs.version }}
-          version-type: ${{ inputs.release_type }}
-          changelog-file: release/changelog.md
+          version-type: ${{ matrix.target == '1.12.2-forge' && inputs.legacy_release_type || inputs.release_type }}
+          changelog-file: release/${{ matrix.changelog_file }}
           loaders: ${{ matrix.loader }}
           environment: client
           game-versions: ${{ matrix.minecraft }}
