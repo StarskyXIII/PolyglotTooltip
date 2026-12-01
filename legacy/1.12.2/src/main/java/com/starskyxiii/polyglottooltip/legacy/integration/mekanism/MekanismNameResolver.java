@@ -17,7 +17,6 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.util.text.translation.I18n;
 
 final class MekanismNameResolver implements SpecialItemNameResolver {
-    private final IntegrationGuard guard;
     private final Class<?> gasTank;
     private final Class<?> energyCube;
     private final Class<?> machine;
@@ -33,8 +32,7 @@ final class MekanismNameResolver implements SpecialItemNameResolver {
     private final MethodHandle dyeName;
     private final MethodHandle colorKey;
 
-    MekanismNameResolver(IntegrationGuard guard, ClassLoader loader) throws ReflectiveOperationException {
-        this.guard = guard;
+    MekanismNameResolver(ClassLoader loader) throws ReflectiveOperationException {
         gasTank = loader.loadClass("mekanism.common.item.ItemBlockGasTank");
         energyCube = loader.loadClass("mekanism.common.item.ItemBlockEnergyCube");
         machine = loader.loadClass("mekanism.common.item.ItemBlockMachine");
@@ -58,10 +56,15 @@ final class MekanismNameResolver implements SpecialItemNameResolver {
         colorKey = lookup.findGetter(enumColor, "unlocalizedName", String.class);
     }
 
+    private static boolean active() {
+        IntegrationGuard guard = MekanismIntegration.active;
+        return guard != null && guard.active();
+    }
+
     @Override
     public boolean accepts(ItemStack stack) {
         Item item = stack.func_77973_b();
-        return guard.active() && (gasTank.isInstance(item) || energyCube.isInstance(item)
+        return active() && (gasTank.isInstance(item) || energyCube.isInstance(item)
                 || machine.isInstance(item) || balloon.isInstance(item));
     }
 
@@ -69,7 +72,7 @@ final class MekanismNameResolver implements SpecialItemNameResolver {
     @SuppressWarnings("deprecation")
     public String resolve(ItemStack stack, ConsistencyCheck.Result result, String languageCode,
                           SecondaryDictionary dictionary) {
-        if (result.key() == null || result.primary() == null || !guard.active()) {
+        if (result.key() == null || result.primary() == null || !active()) {
             return null;
         }
         try {

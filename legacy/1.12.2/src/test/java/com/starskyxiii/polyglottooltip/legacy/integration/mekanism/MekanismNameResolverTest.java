@@ -2,10 +2,15 @@ package com.starskyxiii.polyglottooltip.legacy.integration.mekanism;
 
 import static org.junit.Assert.*;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 
+import org.junit.After;
+import org.junit.Before;
 import org.junit.BeforeClass;
 import org.junit.Test;
 
@@ -54,10 +59,13 @@ public class MekanismNameResolverTest {
         @Override public String func_77667_c(ItemStack stack) { return "item.Balloon"; }
     }
 
+    private static ClassLoader loader;
     private static MekanismNameResolver resolver;
+    private IntegrationGuard previous;
+    private boolean previouslyRegistered;
     @BeforeClass public static void setup() throws Exception {
         Bootstrap.func_151354_b();
-        resolver = new MekanismNameResolver(new IntegrationGuard("test"), new ClassLoader() {
+        loader = new ClassLoader() {
             @Override public Class<?> loadClass(String name) throws ClassNotFoundException {
                 switch (name) {
                     case "mekanism.common.item.ItemBlockGasTank": return GasTank.class;
@@ -73,7 +81,47 @@ public class MekanismNameResolverTest {
                     default: return super.loadClass(name);
                 }
             }
-        });
+        };
+        resolver = new MekanismNameResolver(loader);
+    }
+
+    @Before public void enable() {
+        previous = MekanismIntegration.active;
+        previouslyRegistered = MekanismIntegration.resolverRegistered;
+        MekanismIntegration.active = new IntegrationGuard("test");
+        MekanismIntegration.resolverRegistered = false;
+    }
+
+    @After public void restore() {
+        MekanismIntegration.active = previous;
+        MekanismIntegration.resolverRegistered = previouslyRegistered;
+    }
+
+    @Test public void repeatedStartsRegisterOnceAndUseTheLatestGuard() {
+        List<MekanismNameResolver> registered = new ArrayList<>();
+        Consumer<MekanismNameResolver> register = registered::add;
+        MekanismIntegration first = new MekanismIntegration(new IntegrationGuard("first"), loader, register);
+        first.start();
+        first.start();
+        assertEquals(1, registered.size());
+        MekanismNameResolver installed = registered.get(0);
+        ItemStack stack = new ItemStack(new GasTank());
+        assertTrue(installed.accepts(stack));
+
+        IntegrationGuard next = new IntegrationGuard("next", (message, error) -> {});
+        new MekanismIntegration(next, loader, register).start();
+        for (int i = 0; i < IntegrationGuard.FAILURE_LIMIT; i++) {
+            next.run(() -> { throw new IllegalStateException("test failure"); });
+        }
+        assertFalse(installed.accepts(stack));
+        ConsistencyCheck.Result result = ConsistencyCheck.resolve(stack, Collections.emptyMap());
+        assertNotNull(result.key());
+        assertNotNull(result.primary());
+        assertNull(installed.resolve(stack, result, "en_us", null));
+
+        first.start();
+        assertTrue(installed.accepts(stack));
+        assertEquals(Collections.singletonList(installed), registered);
     }
 
     private static MekanismNameResolver.Keys keys(Item item, String base) throws Throwable {
@@ -139,13 +187,9 @@ public class MekanismNameResolverTest {
 
     @Test public void missingModSkipsRegistrationAndKeepsGasGuardActive() {
         IntegrationGuard guard = new IntegrationGuard("mekanism");
-        IntegrationGuard previous = MekanismIntegration.active;
-        try {
-            new MekanismIntegration(guard).start();
-            assertSame(guard, MekanismIntegration.active);
-            assertTrue(guard.active());
-        } finally {
-            MekanismIntegration.active = previous;
-        }
+        new MekanismIntegration(guard).start();
+        assertSame(guard, MekanismIntegration.active);
+        assertTrue(guard.active());
+        assertFalse(MekanismIntegration.resolverRegistered);
     }
 }
