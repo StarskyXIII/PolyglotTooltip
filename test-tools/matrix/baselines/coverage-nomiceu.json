@@ -1,6 +1,6 @@
 {
   "smoke": {
-    "share": 0.9031734317343173,
+    "share": 0.9077982779827798,
     "misses": {
       "info.tehnut.xtones.item.XtoneBlockItem": 544,
       "team.chisel.common.block.ItemChiselBlock": 164,
@@ -14,14 +14,10 @@
       "crazypants.enderio.base.material.material.ItemMaterial": 50,
       "com.starskyxiii.polyglottooltip.testbridge.CoreProbe$2": 43,
       "crazypants.enderio.base.material.glass.BlockFusedQuartz$BlockItemFusedQuartz": 42,
-      "de.ellpeck.actuallyadditions.mod.items.ItemPotionRing": 40,
       "crazypants.enderio.base.block.decoration.BlockDecoration$1": 37,
       "crazypants.enderio.base.ItemEIO": 35,
       "crazypants.enderio.base.item.darksteel.ItemDarkSteelArmor": 27,
-      "me.jacky1356400.actuallybaubles.item.ItemPotionRingAdvancedBauble": 20,
       "com.blakebr0.extendedcrafting.item.ItemMaterial": 19,
-      "com.rwtema.extrautils2.machine.ItemBlockMachine": 18,
-      "net.minecraft.item.ItemBanner": 16,
       "tk.zeitheron.solarflux.block.ItemBlockBaseSolar": 13,
       "crazypants.enderio.base.item.darksteel.ItemInventoryCharger": 12,
       "gregtech.common.items.MetaItem1": 12,
