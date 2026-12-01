@@ -33,7 +33,7 @@ public final class TinkersNameResolver implements SpecialItemNameResolver {
     @Override
     public boolean accepts(ItemStack stack) {
         Item item = stack.func_77973_b();
-        return !broken && guard.active() && (access.isPart(item) || access.isTool(item));
+        return !broken && guard.active() && (access.isPart(item) || access.isTool(item) || access.isPattern(item));
     }
 
     @Override
@@ -53,6 +53,12 @@ public final class TinkersNameResolver implements SpecialItemNameResolver {
         boolean isPart = access.isPart(item);
         List<String> materials;
         try {
+            if (access.isPattern(item)) {
+                Item part = access.patternPart(stack);
+                String partKey = part == null ? null : part.func_77657_g(ItemStack.field_190927_a) + ".name";
+                return guard.call(() -> ResolvedName.of(pattern(item.func_77657_g(stack), partKey, result.primary(),
+                        NameParts.PRIMARY, dictionary::get)), null);
+            }
             materials = isPart ? Collections.singletonList(access.partMaterial(stack)) : access.toolMaterials(stack);
         } catch (Throwable error) {
             broken = true;
@@ -63,6 +69,16 @@ public final class TinkersNameResolver implements SpecialItemNameResolver {
         String customKey = isPart ? item.func_77658_a() + "." + materials.get(0) : null;
         return guard.call(() -> name(customKey, materials, result.key(), result.primary(), NameParts.PRIMARY,
                 dictionary::get, NameParts.reverse(dictionary)), null);
+    }
+
+    static String pattern(String base, String partKey, String shown, Function<String, String> primary,
+                          Function<String, String> secondary) {
+        String key = base + (partKey == null ? ".blank" : ".name");
+        if (partKey == null) {
+            return NameParts.checked(shown, primary.apply(key), () -> secondary.apply(key));
+        }
+        return NameParts.checked(shown, NameParts.format(primary.apply(key), primary.apply(partKey)),
+                () -> NameParts.format(secondary.apply(key), secondary.apply(partKey)));
     }
 
     static ResolvedName name(String customKey, List<String> materials, String baseKey, String shown,

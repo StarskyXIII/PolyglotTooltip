@@ -23,6 +23,8 @@ public final class NamesIntegration implements Integration {
     public static final String TCONSTRUCT_MODID = "tconstruct";
     public static final String AE2_ID = "names-ae2";
     public static final String AE2_MODID = "appliedenergistics2";
+    public static final String THERMAL_ID = "names-thermaldynamics";
+    public static final String THERMAL_MODID = "thermaldynamics";
     public static final String CHISELSANDBITS_ID = "names-chiselsandbits";
     public static final String CHISELSANDBITS_MODID = "chiselsandbits";
     public static final String GUIDEAPI_ID = "names-guideapi";
@@ -75,7 +77,22 @@ public final class NamesIntegration implements Integration {
     }
 
     public static NamesIntegration ae2(IntegrationGuard guard) {
-        return new NamesIntegration(AE2_ID, AE2_MODID, new Ae2FacadeNameResolver(guard));
+        try {
+            ClassLoader loader = NamesIntegration.class.getClassLoader();
+            return new NamesIntegration(AE2_ID, AE2_MODID, new Ae2FacadeNameResolver(guard),
+                    new Ae2VariantNameResolver(guard, Class.forName("appeng.items.parts.ItemPart", false, loader),
+                            Class.forName("appeng.items.misc.ItemPaintBall", false, loader)));
+        } catch (ReflectiveOperationException error) {
+            throw new IllegalStateException("AE2 item variant API not found", error);
+        }
+    }
+
+    public static NamesIntegration thermalDynamics(IntegrationGuard guard) {
+        try {
+            return new NamesIntegration(THERMAL_ID, THERMAL_MODID, new ThermalDynamicsNameResolver(guard));
+        } catch (ReflectiveOperationException error) {
+            throw new IllegalStateException("Thermal Dynamics duct API not found", error);
+        }
     }
 
     public static NamesIntegration chiselsandbits(IntegrationGuard guard) {

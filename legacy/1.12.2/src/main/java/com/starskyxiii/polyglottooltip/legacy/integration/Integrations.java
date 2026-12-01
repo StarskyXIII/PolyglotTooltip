@@ -83,6 +83,7 @@ public final class Integrations {
             new Entry(NamesIntegration.EXTRACELLS_ID, NamesIntegration.EXTRACELLS_MODID, NamesIntegration::extracells),
             new Entry(NamesIntegration.TCONSTRUCT_ID, NamesIntegration.TCONSTRUCT_MODID, NamesIntegration::tconstruct),
             new Entry(NamesIntegration.AE2_ID, NamesIntegration.AE2_MODID, NamesIntegration::ae2),
+            new Entry(NamesIntegration.THERMAL_ID, NamesIntegration.THERMAL_MODID, NamesIntegration::thermalDynamics),
             new Entry(NamesIntegration.CHISELSANDBITS_ID, NamesIntegration.CHISELSANDBITS_MODID,
                     NamesIntegration::chiselsandbits),
             new Entry(NamesIntegration.GUIDEAPI_ID, NamesIntegration.GUIDEAPI_MODID, NamesIntegration::guideapi),

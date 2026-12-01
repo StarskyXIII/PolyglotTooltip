@@ -15,6 +15,10 @@ import net.minecraft.nbt.NBTTagList;
 final class TinkersAccess {
     private final Class<?> part;
     private final Class<?> tool;
+    private final Class<?> armor;
+    private final Class<?> pattern;
+    private final MethodHandle patternPart;
+    private final MethodHandle armorRepairParts;
     private final MethodHandle materialOf;
     private final MethodHandle identifier;
     private final MethodHandle baseMaterials;
@@ -22,12 +26,22 @@ final class TinkersAccess {
     private final MethodHandle repairParts;
 
     TinkersAccess(ClassLoader loader) throws ReflectiveOperationException {
-        part = Class.forName("slimeknights.tconstruct.library.tools.ToolPart", false, loader);
-        tool = Class.forName("slimeknights.tconstruct.library.tools.ToolCore", false, loader);
-        Class<?> material = Class.forName("slimeknights.tconstruct.library.materials.Material", false, loader);
-        Class<?> util = Class.forName("slimeknights.tconstruct.library.utils.TinkerUtil", false, loader);
-        Class<?> tags = Class.forName("slimeknights.tconstruct.library.utils.TagUtil", false, loader);
+        part = loader.loadClass("slimeknights.tconstruct.library.tools.IToolPart");
+        pattern = loader.loadClass("slimeknights.tconstruct.library.tools.Pattern");
+        Class<?> armorCore;
+        try {
+            armorCore = loader.loadClass("c4.conarm.lib.armor.ArmorCore");
+        } catch (ClassNotFoundException absent) {
+            armorCore = null;
+        }
+        armor = armorCore;
+        tool = loader.loadClass("slimeknights.tconstruct.library.tools.ToolCore");
+        Class<?> material = loader.loadClass("slimeknights.tconstruct.library.materials.Material");
+        Class<?> util = loader.loadClass("slimeknights.tconstruct.library.utils.TinkerUtil");
+        Class<?> tags = loader.loadClass("slimeknights.tconstruct.library.utils.TagUtil");
         MethodHandles.Lookup lookup = MethodHandles.publicLookup();
+        patternPart = lookup.findStatic(pattern, "getPartFromTag", MethodType.methodType(Item.class, ItemStack.class));
+        armorRepairParts = armor == null ? null : repairPartsOf(armor);
         materialOf = lookup.findStatic(util, "getMaterialFromStack", MethodType.methodType(material, ItemStack.class))
                 .asType(MethodType.methodType(Object.class, ItemStack.class));
         identifier = lookup.findVirtual(material, "getIdentifier", MethodType.methodType(String.class))
@@ -36,7 +50,11 @@ final class TinkersAccess {
                 MethodType.methodType(NBTTagList.class, ItemStack.class));
         materialsOf = lookup.findStatic(util, "getMaterialsFromTagList",
                 MethodType.methodType(List.class, NBTTagList.class));
-        repairParts = lookup.findVirtual(tool, "getRepairParts", MethodType.methodType(int[].class))
+        repairParts = repairPartsOf(tool);
+    }
+
+    private static MethodHandle repairPartsOf(Class<?> type) throws ReflectiveOperationException {
+        return MethodHandles.publicLookup().findVirtual(type, "getRepairParts", MethodType.methodType(int[].class))
                 .asType(MethodType.methodType(int[].class, Object.class));
     }
 
@@ -45,7 +63,15 @@ final class TinkersAccess {
     }
 
     boolean isTool(Item item) {
-        return tool.isInstance(item);
+        return tool.isInstance(item) || armor != null && armor.isInstance(item);
+    }
+
+    boolean isPattern(Item item) {
+        return pattern.isInstance(item);
+    }
+
+    Item patternPart(ItemStack stack) throws Throwable {
+        return (Item) patternPart.invokeExact(stack);
     }
 
     String partMaterial(ItemStack stack) throws Throwable {
@@ -55,7 +81,9 @@ final class TinkersAccess {
     List<String> toolMaterials(ItemStack stack) throws Throwable {
         List<?> all = (List<?>) materialsOf.invokeExact((NBTTagList) baseMaterials.invokeExact(stack));
         Set<String> ids = new LinkedHashSet<>();
-        for (int index : (int[]) repairParts.invokeExact((Object) stack.func_77973_b())) {
+        Item item = stack.func_77973_b();
+        MethodHandle indices = tool.isInstance(item) ? repairParts : armorRepairParts;
+        for (int index : (int[]) indices.invokeExact((Object) item)) {
             if (index < all.size()) {
                 ids.add((String) identifier.invokeExact((Object) all.get(index)));
             }
