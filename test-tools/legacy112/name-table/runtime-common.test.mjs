@@ -10,12 +10,16 @@ const good = () => Object.fromEntries(['primary-first', 'en_us', 'zh_cn', 'prima
   [{sampleId: 'a', language: phase.startsWith('primary') ? 'zh_tw' : phase,
     languageAfter: phase.startsWith('primary') ? 'zh_tw' : phase, inputMatches: true, metadataMatches: true,
     damageMatches: true, countMatches: true, name: phase.startsWith('primary') ? '石頭' : 'Stone'}]]));
-test('ownership fails independently for wrong PID, nonce, or directory', () => {
+test('ownership accepts a relaunched JVM with the same nonce and directory', () => {
   const config = {fixture: path.resolve('fixture'), nonce: 'owned'}, owner = {pid: 42};
   const actual = {pid: 42, fixtureNonce: 'owned', gameDirectory: config.fixture};
-  sameOwned(actual, config, owner);
-  for (const patch of [{pid: 43}, {fixtureNonce: 'other'}, {gameDirectory: path.resolve('other')}])
+  sameOwned({...actual, pid: 43}, config, owner);
+  for (const patch of [{fixtureNonce: 'other'}, {gameDirectory: path.resolve('other')}])
     assert.throws(() => sameOwned({...actual, ...patch}, config, owner));
+  const withoutNonce = {fixture: config.fixture};
+  const client = {pid: 42, gameDirectory: config.fixture};
+  sameOwned(client, withoutNonce, owner);
+  assert.throws(() => sameOwned({...client, pid: 43}, withoutNonce, owner), /Unexpected client PID/);
 });
 test('training refuses incomplete, duplicate, or wrong-language phases before writing', async () => {
   const folder = await fs.mkdtemp(path.join(os.tmpdir(), 'pt-name-table-guards-'));

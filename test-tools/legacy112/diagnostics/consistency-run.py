@@ -9,7 +9,7 @@ clone is written. Reports go to docs/research/legacy112/consistency-probe-2026-1
 Usage: consistency-run.py <pack|instance-name> <attempt> [--no-world] [--samples N] [--gap SECONDS]
        consistency-run.py all <attempt> [--no-world] [--samples N] [--gap SECONDS]
 
-Rules kept from matrix-check.py: the target clone must not be running, port 19594 must be free (one bridged launch at a
+The target clone must not be running, port 19594 must be free (one bridged launch at a
 time), launches are at least --gap seconds apart, and the user's own instances are never touched (only PT-Matrix-* clones
 unless an explicit instance name is given).
 """
@@ -33,7 +33,7 @@ INSTANCES = Path(r'C:/Users/StarskyXIII/AppData/Roaming/PrismLauncher/instances'
 PRISM = Path.home() / '.local' / 'bin' / 'prism-agent-launch.exe'
 REPORT = ROOT / 'docs/research/legacy112/consistency-probe-2026-10-22'
 BRIDGE = ROOT / 'test-tools/legacy112/bridge/build/libs/polyglot-devbridge-1.12.2-1.0.0-passive-production.jar'
-CONTROLLER = ROOT / 'test-tools/legacy112/name-table-reuse/consistency-check.mjs'
+CONTROLLER = Path(__file__).with_name('consistency-check.mjs')
 PORT = 19594
 HIDDEN = '.consistency-hidden'
 PACKS = {

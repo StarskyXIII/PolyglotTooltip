@@ -4,8 +4,7 @@
 // recipe-viewer searches. Scenario rs (a launch.py fixture, not a clone): switch the game to zh_tw at the main menu, build
 // a creative RS network through rs.world and search the item grid with secondary-language queries. Write every
 // observation and a summary, then quit. Scenario export: in the same kind of world, write every ingredient's primary and
-// secondary names through probe.nameExport (core-check.py moves the TSV into the report). Scenarios matrix and baseline
-// (core-matrix.py) are described above matrix().
+// secondary names through probe.nameExport (core-check.py moves the TSV into the report).
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import {Bridge} from '../../name-audit/runner/bridge.mjs';
@@ -179,7 +178,7 @@ async function rsFluids() {
   return result;
 }
 
-// Scenario matrix (core-matrix.py): layer 1 tooltips of hotbar items placed with /replaceitem, /polyglot why before and
+// Scenario matrix: layer 1 tooltips of hotbar items placed with /replaceitem, /polyglot why before and
 // after every check, product coverage over every recipe-viewer ingredient, recipe-viewer searches, HUD lines on stone and
 // water when TOP or Hwyla is loaded, and the ae2 scenario when AE2 is loaded. Scenario baseline: main menu only.
 const MOD_ITEMS = [

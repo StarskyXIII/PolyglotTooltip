@@ -4,7 +4,7 @@
 | --- | --- |
 | NeoForge 1.21.1 item names | The [name audit](name-audit/README.md) compares native and Polyglot item names using JDK 21, Node.js 22+ and three dedicated Prism Launcher slots. Run `npm test` from `test-tools/name-audit` for offline runner checks. |
 | Forge and Cleanroom 1.12.2 | The [fixture launcher](legacy112/launch.py) reads assets, metadata and libraries from the Prism data directory. Set the directory with `--prism` or `PT_PRISM_DATA_DIR`, and pass the Java executable for the selected profile with `--java`. |
-| 1.12.2 integration matrix | The [matrix guide](legacy112/name-table-reuse/README.md) lists the current core matrix, single-scenario checks and controllers for archived versions. |
+| 1.12.2 integration matrix | The [matrix guide](matrix/README.md) covers the Gradle tests, installed-mod scan and live pack checks. |
 | Build probes | Use `integration-probe/forge-1.20.1` for Forge integration checks. The `toolchain-probe/modern` and `toolchain-probe/legacy` projects check their respective build toolchains independently. |
 
 ## Legacy fixture reuse and cleanup

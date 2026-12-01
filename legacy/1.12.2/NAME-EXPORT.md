@@ -14,7 +14,7 @@ Set-Location legacy/1.12.2
 Then run the `export` scenario of `core-check.py` from the repository root:
 
 ```text
-python test-tools/legacy112/name-table-reuse/core-check.py <pack|instance-name> <attempt> --scenario export --report <report> [--export-source auto|jei|creative]
+python test-tools/legacy112/diagnostics/core-check.py <pack|instance-name> <attempt> --scenario export --report <report> [--export-source auto|jei|creative]
 ```
 
 `core-check.py` installs the jar and the passive bridge in the clone, opens a throwaway world, calls `probe.nameExport` and restores the clone afterwards. The TSV is moved to `docs/research/legacy112/<report>/run-<attempt>/names-<attempt>.tsv`; `export.json` in the same directory records the summary. The same rules apply as for the other `core-check.py` scenarios: the clone must not be running, port 19594 must be free, and only `PT-Matrix-*` clones are used unless an instance name is given.
