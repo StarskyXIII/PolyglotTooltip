@@ -79,6 +79,42 @@ public class ReverseIndexFallbackTest {
     }
 
     @Test
+    public void prefersTheItemNamespaceForAmbiguousUpgradeNames() {
+        SecondaryDictionary source = SecondaryDictionary.load("zh_tw", (language, sink) -> {
+            sink.accept("button.de.tierUp.txt", "升級");
+            sink.accept("info.thermalexpansion.augment.0", "升級");
+        });
+        SecondaryDictionary target = SecondaryDictionary.load("en_us", (language, sink) -> {
+            sink.accept("button.de.tierUp.txt", "Tier Up");
+            sink.accept("info.thermalexpansion.augment.0", "Augment");
+        });
+        ReverseIndex upgrades = ReverseIndex.of(source);
+        assertEquals("Augment", upgrades.translate("升級", target, "thermalexpansion"));
+        assertEquals("Tier Up", upgrades.translate("升級", target, "draconicevolution"));
+        assertEquals("Tier Up", upgrades.translate("升級", target, "minecraft"));
+        assertEquals("Tier Up", upgrades.translate("升級", target));
+    }
+
+    @Test
+    public void matchesWholeNamespaceSegmentsAndSkipsBlankMatches() {
+        SecondaryDictionary source = SecondaryDictionary.load("zh_tw", (language, sink) -> {
+            sink.accept("a.name", "零件");
+            sink.accept("item.aether.part", "零件");
+            sink.accept("item:AE_blank", "零件");
+            sink.accept("item:AE_part", "零件");
+        });
+        SecondaryDictionary target = SecondaryDictionary.load("en_us", (language, sink) -> {
+            sink.accept("a.name", "Default");
+            sink.accept("item.aether.part", "Other mod");
+            sink.accept("item:AE_blank", "  ");
+            sink.accept("item:AE_part", "AE part");
+        });
+        ReverseIndex parts = ReverseIndex.of(source);
+        assertEquals("AE part", parts.translate("零件", target, "ae"));
+        assertEquals("Default", parts.translate("零件", target, "ether"));
+    }
+
+    @Test
     public void skyFactoryNamesTranslateEveryFormatArgumentAndCompositePart() {
         assertComplete("White Laser Lens", CompositeNameResolver.compose("雷射聚焦透鏡", "白色 雷射聚焦透鏡",
                 english.get("item.industrialforegoing_laser_lens.name"), translate));

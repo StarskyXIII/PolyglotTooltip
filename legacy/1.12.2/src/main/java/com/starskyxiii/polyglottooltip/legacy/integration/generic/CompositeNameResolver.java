@@ -51,9 +51,10 @@ public final class CompositeNameResolver implements SpecialItemNameResolver {
         if (expected == null || expected.isEmpty() || actual == null || !actual.contains(expected) || anchor == null) {
             return null;
         }
+        String namespace = ReverseIndex.itemNamespace(stack);
         Function<String, String> parts = translator(derivedKeys(stack, nameKey),
                 key -> ReverseIndex.normalize(I18n.func_74838_a(key)), dictionary::get,
-                text -> ReverseIndex.current().translate(text, dictionary));
+                text -> ReverseIndex.current().translate(text, dictionary, namespace));
         return compose(expected, actual, anchor, parts);
     }
 

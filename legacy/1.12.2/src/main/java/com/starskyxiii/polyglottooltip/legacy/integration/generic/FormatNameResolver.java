@@ -40,10 +40,10 @@ public final class FormatNameResolver implements SpecialItemNameResolver {
     @Override
     public ResolvedName resolveName(ItemStack stack, ConsistencyCheck.Result result, String languageCode,
                                     SecondaryDictionary dictionary) {
-        return guard.call(() -> resolve(result, dictionary), null);
+        return guard.call(() -> resolve(stack, result, dictionary), null);
     }
 
-    private static ResolvedName resolve(ConsistencyCheck.Result result, SecondaryDictionary dictionary) {
+    private static ResolvedName resolve(ItemStack stack, ConsistencyCheck.Result result, SecondaryDictionary dictionary) {
         String format = result.expected();
         if (format == null || !hasPositions(format)) {
             return null;
@@ -53,7 +53,8 @@ public final class FormatNameResolver implements SpecialItemNameResolver {
             return null;
         }
         ReverseIndex index = ReverseIndex.current();
-        return compose(format, result.primary(), secondaryFormat, text -> index.translate(text, dictionary));
+        String namespace = ReverseIndex.itemNamespace(stack);
+        return compose(format, result.primary(), secondaryFormat, text -> index.translate(text, dictionary, namespace));
     }
 
     static boolean hasPositions(String format) {
