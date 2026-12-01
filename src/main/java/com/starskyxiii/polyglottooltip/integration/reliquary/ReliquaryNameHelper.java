@@ -1,6 +1,7 @@
 package com.starskyxiii.polyglottooltip.integration.reliquary;
 //~ minecraft_identifier minecraft_116_packages
 
+import com.starskyxiii.polyglottooltip.integration.ReflectionHelper;
 import com.starskyxiii.polyglottooltip.minecraft.ComponentFactory;
 //? if <=1.16.5 {
 /*import net.minecraft.util.registry.Registry;
@@ -14,15 +15,11 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.ItemStack;
 
-import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
-import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 
 public final class ReliquaryNameHelper {
-    private static final Map<Class<?>, Map<String, Optional<Method>>> METHODS = new ConcurrentHashMap<>();
 
     private ReliquaryNameHelper() {
     }
@@ -60,23 +57,11 @@ public final class ReliquaryNameHelper {
     }
 
     static Optional<ResourceLocation> readEntityId(Class<?> itemClass, String methodName, ItemStack stack) {
-        Optional<Method> method = METHODS.computeIfAbsent(itemClass, key -> new ConcurrentHashMap<>())
-                .computeIfAbsent(methodName, key -> {
-                    try {
-                        Method found = itemClass.getMethod(key, ItemStack.class);
-                        return Modifier.isStatic(found.getModifiers()) ? Optional.of(found) : Optional.empty();
-                    } catch (ReflectiveOperationException | RuntimeException | LinkageError ignored) {
-                        return Optional.empty();
-                    }
-                });
-        return method.flatMap(found -> {
-            try {
-                Object value = found.invoke(null, stack);
-                return value instanceof ResourceLocation ? Optional.of((ResourceLocation) value) : Optional.empty();
-            } catch (ReflectiveOperationException | RuntimeException | LinkageError ignored) {
-                return Optional.empty();
-            }
-        });
+        return ReflectionHelper.findPublicMethod(itemClass, methodName, ItemStack.class)
+                .filter(method -> Modifier.isStatic(method.getModifiers()))
+                .flatMap(method -> ReflectionHelper.invoke(method, null, stack))
+                .filter(ResourceLocation.class::isInstance)
+                .map(ResourceLocation.class::cast);
     }
 
     private static Optional<EntityType<?>> findEntity(ResourceLocation id) {

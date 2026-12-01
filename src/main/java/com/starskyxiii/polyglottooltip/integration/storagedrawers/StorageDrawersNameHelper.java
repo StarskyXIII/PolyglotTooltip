@@ -1,6 +1,7 @@
 package com.starskyxiii.polyglottooltip.integration.storagedrawers;
 //~ minecraft_116_packages minecraft_legacy_components minecraft_118_factories
 
+import com.starskyxiii.polyglottooltip.integration.ReflectionHelper;
 import com.starskyxiii.polyglottooltip.minecraft.ComponentFactory;
 import com.starskyxiii.polyglottooltip.LanguageCache;
 import net.minecraft.network.chat.Component;
@@ -8,10 +9,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 
-import java.lang.reflect.Method;
-import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 
 public final class StorageDrawersNameHelper {
@@ -20,8 +18,6 @@ public final class StorageDrawersNameHelper {
     private static final String ITEM_TRIM = "com.jaquadro.minecraft.storagedrawers.item.ItemTrim";
     private static final String BLOCK_STANDARD_DRAWERS = "com.jaquadro.minecraft.storagedrawers.block.BlockStandardDrawers";
     private static final String BLOCK_TRIM = "com.jaquadro.minecraft.storagedrawers.block.BlockTrim";
-
-    private static final Map<String, Optional<Method>> METHOD_CACHE = new ConcurrentHashMap<>();
 
     private StorageDrawersNameHelper() {
     }
@@ -66,9 +62,9 @@ public final class StorageDrawersNameHelper {
         /*return createLegacyName(item.getDescriptionId());
         *///?} else {
 
-        Optional<String> matKey = invokeString(block, "getMatKey");
-        Optional<String> matNameKey = invokeString(block, "getNameMatKey");
-        Optional<String> typeNameKey = invokeString(block, "getNameTypeKey");
+        Optional<String> matKey = ReflectionHelper.invokeMethod(block, "getMatKey", String.class);
+        Optional<String> matNameKey = ReflectionHelper.invokeMethod(block, "getNameMatKey", String.class);
+        Optional<String> typeNameKey = ReflectionHelper.invokeMethod(block, "getNameTypeKey", String.class);
         if (matKey.isEmpty() || matKey.get() == null || matKey.get().isBlank() || matNameKey.isEmpty() || typeNameKey.isEmpty()) {
             return Optional.empty();
         }
@@ -140,50 +136,5 @@ public final class StorageDrawersNameHelper {
             current = current.getSuperclass();
         }
         return false;
-    }
-
-    private static Optional<String> invokeString(Object target, String methodName) {
-        return invokeMethod(target, methodName)
-                .filter(String.class::isInstance)
-                .map(String.class::cast);
-    }
-
-    private static Optional<Object> invokeMethod(Object target, String methodName) {
-        String cacheKey = target.getClass().getName() + "#" + methodName;
-        Optional<Method> method = METHOD_CACHE.computeIfAbsent(cacheKey,
-                k -> findMethod(target.getClass(), methodName));
-        return method.flatMap(m -> {
-            try {
-                return Optional.ofNullable(m.invoke(target));
-            } catch (ReflectiveOperationException ignored) {
-                return Optional.empty();
-            }
-        });
-    }
-
-    private static Optional<Method> findMethod(Class<?> startClass, String methodName) {
-        try {
-            Method method = startClass.getMethod(methodName);
-            method.setAccessible(true);
-            return Optional.of(method);
-        } catch (NoSuchMethodException ignored) {
-            // Fall through to declared-method lookup for non-public members.
-        } catch (SecurityException ignored) {
-            return Optional.empty();
-        }
-
-        Class<?> current = startClass;
-        while (current != null) {
-            try {
-                Method method = current.getDeclaredMethod(methodName);
-                method.setAccessible(true);
-                return Optional.of(method);
-            } catch (NoSuchMethodException ignored) {
-                current = current.getSuperclass();
-            } catch (SecurityException ignored) {
-                return Optional.empty();
-            }
-        }
-        return Optional.empty();
     }
 }

@@ -1,6 +1,7 @@
 package com.starskyxiii.polyglottooltip.mixin.jei;
 //~ minecraft_116_packages
 
+import com.starskyxiii.polyglottooltip.integration.ReflectionHelper;
 import com.mojang.datafixers.util.Either;
 import com.starskyxiii.polyglottooltip.SecondaryTooltipUtil;
 import com.starskyxiii.polyglottooltip.integration.productivebees.ProductiveBeesNameHelper;
@@ -18,19 +19,15 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.ConcurrentHashMap;
 
 @Pseudo
 @Mixin(targets = "mezz.jei.common.util.SafeIngredientUtil", remap = false)
 public class JeiSafeIngredientUtilMixin {
 
     private static final String JEI_TOOLTIP = "mezz.jei.common.gui.JeiTooltip";
-    private static final Map<String, Optional<Method>> METHOD_CACHE = new ConcurrentHashMap<>();
 
     @Inject(
             //? if <=1.19.2 {
@@ -101,21 +98,13 @@ public class JeiSafeIngredientUtilMixin {
         List<Component> secondaryLines = buildSecondaryLines(sourceName);
         if (secondaryLines.isEmpty()) return;
 
-        String cacheKey = tooltip.getClass().getName() + "#getLines";
-        Optional<Method> getLines = METHOD_CACHE.computeIfAbsent(cacheKey,
-                k -> findMethod(tooltip.getClass(), "getLines"));
-        if (getLines.isEmpty()) return;
+        Object rawLines = ReflectionHelper.invokeMethod(tooltip, "getLines").orElse(null);
+        if (!(rawLines instanceof List<?> lines)) return;
 
-        try {
-            Object rawLines = getLines.get().invoke(tooltip);
-            if (!(rawLines instanceof List<?> lines)) return;
-
-            int insertAt = Math.min(lines.isEmpty() ? 0 : 1, lines.size());
-            for (Component secondary : secondaryLines) {
-                if (containsLine(lines, secondary.getString())) continue;
-                ((List<Object>) lines).add(insertAt++, Either.left(secondary));
-            }
-        } catch (ReflectiveOperationException ignored) {
+        int insertAt = Math.min(lines.isEmpty() ? 0 : 1, lines.size());
+        for (Component secondary : secondaryLines) {
+            if (containsLine(lines, secondary.getString())) continue;
+            ((List<Object>) lines).add(insertAt++, Either.left(secondary));
         }
     }
 
@@ -136,31 +125,5 @@ public class JeiSafeIngredientUtilMixin {
             }
         }
         return false;
-    }
-
-    private static Optional<Method> findMethod(Class<?> startClass, String methodName) {
-        try {
-            Method method = startClass.getMethod(methodName);
-            method.setAccessible(true);
-            return Optional.of(method);
-        } catch (NoSuchMethodException ignored) {
-            // Fall through to declared-method lookup for non-public members.
-        } catch (SecurityException ignored) {
-            return Optional.empty();
-        }
-
-        Class<?> current = startClass;
-        while (current != null) {
-            try {
-                Method method = current.getDeclaredMethod(methodName);
-                method.setAccessible(true);
-                return Optional.of(method);
-            } catch (NoSuchMethodException ignored) {
-                current = current.getSuperclass();
-            } catch (SecurityException ignored) {
-                return Optional.empty();
-            }
-        }
-        return Optional.empty();
     }
 }

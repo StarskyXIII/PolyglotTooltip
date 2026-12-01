@@ -1,17 +1,15 @@
 package com.starskyxiii.polyglottooltip.integration.industrialforegoing;
 //~ minecraft_legacy_components minecraft_116_packages minecraft_118_factories
 
+import com.starskyxiii.polyglottooltip.integration.ReflectionHelper;
 import com.starskyxiii.polyglottooltip.minecraft.ComponentFactory;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
-import java.lang.reflect.Field;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 
 public final class IndustrialForegoingNameHelper {
@@ -25,10 +23,6 @@ public final class IndustrialForegoingNameHelper {
     private static final String SPEED_ADDON_KEY = "item.industrialforegoing.speed";
     private static final String EFFICIENCY_ADDON_KEY = "item.industrialforegoing.efficiency";
     private static final String PROCESSING_ADDON_KEY = "item.industrialforegoing.processing";
-
-    // Cache resolved Field objects keyed by "className#fieldName".
-    // Item instances are registered singletons — their fields never change.
-    private static final Map<String, Optional<Field>> fieldCache = new ConcurrentHashMap<>();
 
     private IndustrialForegoingNameHelper() {
     }
@@ -44,7 +38,7 @@ public final class IndustrialForegoingNameHelper {
             /*return readIntField(item, "color")
                     .flatMap(color -> componentResolver.apply(createLaserLensName(DyeColor.byId(color))));
             *///?} else {
-            return readField(item, "color", DyeColor.class)
+            return ReflectionHelper.readField(item, "color", DyeColor.class)
                     .flatMap(color -> componentResolver.apply(createLaserLensName(color)));
             //?}
         }
@@ -60,7 +54,7 @@ public final class IndustrialForegoingNameHelper {
             /*return readIntField(item, "color")
                     .map(color -> createLaserLensName(DyeColor.byId(color)));
             *///?} else {
-            return readField(item, "color", DyeColor.class)
+            return ReflectionHelper.readField(item, "color", DyeColor.class)
                     .map(IndustrialForegoingNameHelper::createLaserLensName);
             //?}
         }
@@ -156,37 +150,7 @@ public final class IndustrialForegoingNameHelper {
     }
 
     private static Optional<Integer> readIntField(Object target, String fieldName) {
-        return readField(target, fieldName, Integer.class);
-    }
-
-    private static <T> Optional<T> readField(Object target, String fieldName, Class<T> fieldType) {
-        String cacheKey = target.getClass().getName() + "#" + fieldName;
-        Optional<Field> field = fieldCache.computeIfAbsent(cacheKey,
-                k -> findField(target.getClass(), fieldName));
-        return field.flatMap(f -> {
-            try {
-                Object value = f.get(target);
-                return fieldType.isInstance(value) ? Optional.of(fieldType.cast(value)) : Optional.empty();
-            } catch (ReflectiveOperationException ignored) {
-                return Optional.empty();
-            }
-        });
-    }
-
-    private static Optional<Field> findField(Class<?> startClass, String fieldName) {
-        Class<?> current = startClass;
-        while (current != null) {
-            try {
-                Field field = current.getDeclaredField(fieldName);
-                field.setAccessible(true);
-                return Optional.of(field);
-            } catch (NoSuchFieldException ignored) {
-                current = current.getSuperclass();
-            } catch (SecurityException ignored) {
-                return Optional.empty();
-            }
-        }
-        return Optional.empty();
+        return ReflectionHelper.readField(target, fieldName, Integer.class);
     }
 
     private static final class AddonDescriptor {

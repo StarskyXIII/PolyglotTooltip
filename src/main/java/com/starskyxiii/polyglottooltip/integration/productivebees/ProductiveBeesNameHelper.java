@@ -1,6 +1,7 @@
 package com.starskyxiii.polyglottooltip.integration.productivebees;
 //~ minecraft_identifier minecraft_legacy_components minecraft_116_packages minecraft_118_factories
 
+import com.starskyxiii.polyglottooltip.integration.ReflectionHelper;
 import com.starskyxiii.polyglottooltip.minecraft.ComponentFactory;
 //? if <=1.20.1 {
 /*//? if <=1.16.5 {
@@ -24,7 +25,6 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.ItemStack;
 
-import java.lang.reflect.Method;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
@@ -45,9 +45,6 @@ public final class ProductiveBeesNameHelper {
     private static final String CONFIGURABLE_COMB_BLOCK = "configurable_comb";
     private static final String CONFIGURABLE_SPAWN_EGG = "spawn_egg_configurable_bee";
     private static final String ENGLISH_BEE_SUFFIX = " Bee";
-    // Thread-safe caches: Method lookups and BeeIngredient class resolution are called
-    // from JEI's background indexing thread as well as the render thread.
-    private static final Map<String, Optional<Method>> methodCache = new ConcurrentHashMap<>();
     private static final Map<String, Optional<Class<?>>> classCache = new ConcurrentHashMap<>();
 
     private ProductiveBeesNameHelper() {
@@ -84,12 +81,12 @@ public final class ProductiveBeesNameHelper {
             return Optional.empty();
         }
 
-        Optional<ResourceLocation> beeType = invokeResourceLocation(ingredient, "getBeeType");
+        Optional<ResourceLocation> beeType = ReflectionHelper.invokeMethod(ingredient, "getBeeType", ResourceLocation.class);
         if (beeType.isPresent()) {
             return Optional.of(createBeeNameComponent(beeType.get()));
         }
 
-        return invokeMethod(ingredient, "getBeeEntity")
+        return ReflectionHelper.invokeMethod(ingredient, "getBeeEntity")
                 .filter(EntityType.class::isInstance)
                 .map(EntityType.class::cast)
                 .map(EntityType::getDescription);
@@ -240,50 +237,5 @@ public final class ProductiveBeesNameHelper {
             }
         });
         return beeClass.isPresent() && beeClass.get().isAssignableFrom(ingredient.getClass());
-    }
-
-    private static Optional<ResourceLocation> invokeResourceLocation(Object target, String methodName) {
-        return invokeMethod(target, methodName)
-                .filter(ResourceLocation.class::isInstance)
-                .map(ResourceLocation.class::cast);
-    }
-
-    private static Optional<Object> invokeMethod(Object target, String methodName) {
-        String cacheKey = target.getClass().getName() + "#" + methodName;
-        Optional<Method> method = methodCache.computeIfAbsent(cacheKey,
-                k -> findMethod(target.getClass(), methodName));
-        return method.flatMap(m -> {
-            try {
-                return Optional.ofNullable(m.invoke(target));
-            } catch (ReflectiveOperationException ignored) {
-                return Optional.empty();
-            }
-        });
-    }
-
-    private static Optional<Method> findMethod(Class<?> startClass, String methodName) {
-        try {
-            Method method = startClass.getMethod(methodName);
-            method.setAccessible(true);
-            return Optional.of(method);
-        } catch (NoSuchMethodException ignored) {
-            // Fall through to declared-method lookup for non-public members.
-        } catch (SecurityException ignored) {
-            return Optional.empty();
-        }
-
-        Class<?> current = startClass;
-        while (current != null) {
-            try {
-                Method method = current.getDeclaredMethod(methodName);
-                method.setAccessible(true);
-                return Optional.of(method);
-            } catch (NoSuchMethodException ignored) {
-                current = current.getSuperclass();
-            } catch (SecurityException ignored) {
-                return Optional.empty();
-            }
-        }
-        return Optional.empty();
     }
 }

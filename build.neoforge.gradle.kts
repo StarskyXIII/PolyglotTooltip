@@ -173,7 +173,6 @@ sourceSets.main {
         "com/starskyxiii/polyglottooltip/mixin/ae2/FabricAe2PatternAccessSearchMixin.java",
         "com/starskyxiii/polyglottooltip/mixin/ae2/ExtendedAePatternTerminalSearchMixin.java",
         "com/starskyxiii/polyglottooltip/integration/FluidTooltipHelper.java",
-        "com/starskyxiii/polyglottooltip/integration/ReflectionHelper.java",
         "com/starskyxiii/polyglottooltip/integration/emi/EmiTagNameHelper.java",
         "com/starskyxiii/polyglottooltip/integration/emi/EmiTagPrefixTooltipHelper.java",
         "com/starskyxiii/polyglottooltip/integration/jec/JecLegacySearchStoragePlugin.java",

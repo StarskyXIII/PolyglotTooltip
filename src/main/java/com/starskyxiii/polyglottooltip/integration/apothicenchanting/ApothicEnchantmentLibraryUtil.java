@@ -1,6 +1,7 @@
 package com.starskyxiii.polyglottooltip.integration.apothicenchanting;
 //~ minecraft_116_packages minecraft_legacy_components minecraft_118_factories
 
+import com.starskyxiii.polyglottooltip.integration.ReflectionHelper;
 import com.starskyxiii.polyglottooltip.minecraft.ComponentFactory;
 import com.starskyxiii.polyglottooltip.LanguageCache;
 import com.starskyxiii.polyglottooltip.SecondaryTooltipUtil;
@@ -15,19 +16,12 @@ import net.minecraft.network.chat.FormattedText;
 import net.minecraft.world.item.enchantment.Enchantment;
 
 import java.lang.reflect.Method;
-import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.ConcurrentHashMap;
 
 public final class ApothicEnchantmentLibraryUtil {
-
-    private static final Map<Class<?>, Optional<Method>> HOVERED_SLOT_METHOD_CACHE = new ConcurrentHashMap<>();
-    private static final Map<Class<?>, Optional<Method>> SLOT_ENCHANTMENT_METHOD_CACHE = new ConcurrentHashMap<>();
-    private static final Map<Class<?>, Optional<Field>> SLOT_ENCHANTMENT_FIELD_CACHE = new ConcurrentHashMap<>();
 
     private ApothicEnchantmentLibraryUtil() {
     }
@@ -103,77 +97,16 @@ public final class ApothicEnchantmentLibraryUtil {
     }
 
     private static Optional<Object> invokeHoveredSlot(Object screen, int mouseX, int mouseY) {
-        Optional<Method> method = HOVERED_SLOT_METHOD_CACHE.computeIfAbsent(
-                screen.getClass(),
-                ApothicEnchantmentLibraryUtil::findHoveredSlotMethod
-        );
-        if (method.isEmpty()) {
-            return Optional.empty();
-        }
-
-        try {
-            return Optional.ofNullable(method.get().invoke(screen, mouseX, mouseY));
-        } catch (ReflectiveOperationException ignored) {
-            return Optional.empty();
-        }
+        return ReflectionHelper.findPublicMethod(screen.getClass(), "getHoveredSlot", int.class, int.class)
+                .flatMap(method -> ReflectionHelper.invoke(method, screen, mouseX, mouseY));
     }
 
     private static Optional<Object> invokeSlotEnchantment(Object slot) {
-        Optional<Method> method = SLOT_ENCHANTMENT_METHOD_CACHE.computeIfAbsent(
-                slot.getClass(),
-                ApothicEnchantmentLibraryUtil::findSlotEnchantmentMethod
-        );
-        if (method.isEmpty()) {
-            Optional<Field> field = SLOT_ENCHANTMENT_FIELD_CACHE.computeIfAbsent(
-                    slot.getClass(),
-                    ApothicEnchantmentLibraryUtil::findSlotEnchantmentField
-            );
-            if (field.isEmpty()) {
-                return Optional.empty();
-            }
-            try {
-                return Optional.ofNullable(field.get().get(slot));
-            } catch (ReflectiveOperationException ignored) {
-                return Optional.empty();
-            }
+        Optional<Method> method = ReflectionHelper.findDeclaredMethod(slot.getClass(), "ench");
+        if (method.isPresent()) {
+            return ReflectionHelper.invoke(method.get(), slot);
         }
-
-        try {
-            Object result = method.get().invoke(slot);
-            return Optional.ofNullable(result);
-        } catch (ReflectiveOperationException ignored) {
-        }
-        return Optional.empty();
-    }
-
-    private static Optional<Method> findHoveredSlotMethod(Class<?> screenClass) {
-        try {
-            Method method = screenClass.getMethod("getHoveredSlot", int.class, int.class);
-            method.setAccessible(true);
-            return Optional.of(method);
-        } catch (ReflectiveOperationException | SecurityException ignored) {
-            return Optional.empty();
-        }
-    }
-
-    private static Optional<Method> findSlotEnchantmentMethod(Class<?> slotClass) {
-        try {
-            Method method = slotClass.getDeclaredMethod("ench");
-            method.setAccessible(true);
-            return Optional.of(method);
-        } catch (ReflectiveOperationException | SecurityException ignored) {
-            return Optional.empty();
-        }
-    }
-
-    private static Optional<Field> findSlotEnchantmentField(Class<?> slotClass) {
-        try {
-            Field field = slotClass.getDeclaredField("ench");
-            field.setAccessible(true);
-            return Optional.of(field);
-        } catch (ReflectiveOperationException | SecurityException ignored) {
-            return Optional.empty();
-        }
+        return ReflectionHelper.readDeclaredField(slot, "ench");
     }
 
     public static Component getEnchantmentDisplayName(Enchantment enchantment) {
