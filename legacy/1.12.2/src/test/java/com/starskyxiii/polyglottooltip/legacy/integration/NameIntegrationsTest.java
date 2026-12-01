@@ -16,10 +16,10 @@ public class NameIntegrationsTest {
             "names-potion", "names-forestry", "names-ic2", "names-microblock", "names-extracells",
             "names-tconstruct", "names-ae2", "names-thermaldynamics", "names-chiselsandbits", "names-guideapi", "names-reliquary",
             "names-libvulpes", "names-deepmobevolution", "names-banner", "names-undergroundbiomes",
-            "names-actuallyadditions", "names-extrautils2", "names-enderio");
+            "names-alchemistry", "names-abyssalcraft", "names-actuallyadditions", "names-extrautils2", "names-enderio");
 
     private static final List<String> REFLECTIVE = Arrays.asList("microblockcbe", "tconstruct", "appliedenergistics2",
-            "thermaldynamics", "chiselsandbits", "undergroundbiomes", "actuallyadditions", "extrautils2", "enderio");
+            "thermaldynamics", "chiselsandbits", "undergroundbiomes", "alchemistry", "abyssalcraft", "actuallyadditions", "extrautils2", "enderio");
 
     private final List<String> warnings = new ArrayList<>();
 
@@ -46,10 +46,11 @@ public class NameIntegrationsTest {
                 "names-microblock=microblockcbe", "names-extracells=extracells", "names-tconstruct=tconstruct",
                 "names-ae2=appliedenergistics2", "names-chiselsandbits=chiselsandbits", "names-guideapi=guideapi",
                 "names-thermaldynamics=thermaldynamics", "names-banner=null", "names-undergroundbiomes=undergroundbiomes",
+                "names-alchemistry=alchemistry", "names-abyssalcraft=abyssalcraft",
                 "names-actuallyadditions=actuallyadditions", "names-extrautils2=extrautils2", "names-enderio=enderio",
                 "names-reliquary=xreliquary", "names-libvulpes=libvulpes", "names-deepmobevolution=deepmoblearning");
         for (String entry : expected) {
-            assertTrue(entry, modids.contains(entry));
+            assertEquals(entry, 1, Collections.frequency(modids, entry));
             assertTrue(entry, modids.indexOf(entry) < modids.indexOf("generic-bare-key=null"));
             assertTrue(entry, modids.indexOf(entry) < modids.indexOf("generic-format=null"));
             assertTrue(entry, modids.indexOf(entry) < modids.indexOf("generic-composite=null"));

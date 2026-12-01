@@ -79,6 +79,8 @@ public final class Integrations {
             new Entry(NamesIntegration.POTION_ID, null, NamesIntegration::potion),
             new Entry(NamesIntegration.BANNER_ID, null, NamesIntegration::banner),
             new Entry(NamesIntegration.UB_ID, NamesIntegration.UB_MODID, NamesIntegration::undergroundBiomes),
+            new Entry(NamesIntegration.ALCHEMISTRY_ID, NamesIntegration.ALCHEMISTRY_MODID, NamesIntegration::alchemistry),
+            new Entry(NamesIntegration.ABYSSALCRAFT_ID, NamesIntegration.ABYSSALCRAFT_MODID, NamesIntegration::abyssalCraft),
             new Entry(NamesIntegration.AA_ID, NamesIntegration.AA_MODID, NamesIntegration::actuallyAdditions),
             new Entry(NamesIntegration.EXTRAUTILS2_ID, NamesIntegration.EXTRAUTILS2_MODID, NamesIntegration::extraUtils2),
             new Entry(NamesIntegration.ENDERIO_ID, NamesIntegration.ENDERIO_MODID, NamesIntegration::enderIo),

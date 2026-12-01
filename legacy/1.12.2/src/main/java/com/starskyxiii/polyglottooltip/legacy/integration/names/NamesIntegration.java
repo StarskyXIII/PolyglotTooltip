@@ -30,6 +30,10 @@ public final class NamesIntegration implements Integration {
     public static final String BANNER_ID = "names-banner";
     public static final String UB_ID = "names-undergroundbiomes";
     public static final String UB_MODID = "undergroundbiomes";
+    public static final String ALCHEMISTRY_ID = "names-alchemistry";
+    public static final String ALCHEMISTRY_MODID = "alchemistry";
+    public static final String ABYSSALCRAFT_ID = "names-abyssalcraft";
+    public static final String ABYSSALCRAFT_MODID = "abyssalcraft";
     public static final String AA_ID = "names-actuallyadditions";
     public static final String AA_MODID = "actuallyadditions";
     public static final String EXTRAUTILS2_ID = "names-extrautils2";
@@ -158,6 +162,14 @@ public final class NamesIntegration implements Integration {
 
     public static NamesIntegration enderIo(IntegrationGuard guard) {
         return reflective(ENDERIO_ID, ENDERIO_MODID, guard, EnderIoUpgradeNameResolver::new);
+    }
+
+    public static NamesIntegration alchemistry(IntegrationGuard guard) {
+        return reflective(ALCHEMISTRY_ID, ALCHEMISTRY_MODID, guard, AlchemistryNameResolver::new);
+    }
+
+    public static NamesIntegration abyssalCraft(IntegrationGuard guard) {
+        return reflective(ABYSSALCRAFT_ID, ABYSSALCRAFT_MODID, guard, AbyssalCraftNameResolver::new);
     }
 
     private interface Factory {
