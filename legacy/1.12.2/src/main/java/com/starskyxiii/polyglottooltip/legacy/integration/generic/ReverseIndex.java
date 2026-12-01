@@ -1,6 +1,7 @@
 package com.starskyxiii.polyglottooltip.legacy.integration.generic;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -10,6 +11,7 @@ import java.util.regex.Pattern;
 
 import org.apache.logging.log4j.LogManager;
 
+import com.google.common.collect.ImmutableListMultimap;
 import com.starskyxiii.polyglottooltip.legacy.PolyglotTooltipMod;
 import com.starskyxiii.polyglottooltip.legacy.minecraft.SecondaryDictionary;
 import com.starskyxiii.polyglottooltip.legacy.minecraft.SecondaryLanguages;
@@ -25,6 +27,7 @@ public final class ReverseIndex {
 
     private final int generation;
     private final Map<String, String> keys;
+    private final ImmutableListMultimap<String, String> alternatives;
     private final int ambiguous;
 
     ReverseIndex(Iterable<String> keys, Function<String, String> values) {
@@ -36,7 +39,9 @@ public final class ReverseIndex {
         keys.forEach(ordered::add);
         ordered.sort(KEY_ORDER);
         Map<String, String> index = new HashMap<>();
+        ImmutableListMultimap.Builder<String, String> alternatives = ImmutableListMultimap.builder();
         int duplicates = 0;
+        String previousKey = null;
         for (String key : ordered) {
             String value = normalize(values.apply(key));
             if (value.isEmpty() || value.indexOf('%') >= 0 || !hasLetter(value)) {
@@ -44,10 +49,15 @@ public final class ReverseIndex {
             }
             if (index.putIfAbsent(value, key) != null) {
                 duplicates++;
+                if (!key.equals(previousKey)) {
+                    alternatives.put(value, key);
+                }
             }
+            previousKey = key;
         }
         this.generation = generation;
-        this.keys = index;
+        this.keys = Collections.unmodifiableMap(index);
+        this.alternatives = alternatives.build();
         this.ambiguous = duplicates;
     }
 
@@ -62,7 +72,7 @@ public final class ReverseIndex {
             current = new ReverseIndex(generation, primary.keys(), primary::get);
             if (current.ambiguous > 0) {
                 LogManager.getLogger(PolyglotTooltipMod.MOD_ID).debug(
-                        "{} {} values map to more than one key; the first key in order is used",
+                        "{} reverse index has {} duplicate values; trying keys in priority order",
                         primary.languageCode(), current.ambiguous);
             }
         }
@@ -93,8 +103,22 @@ public final class ReverseIndex {
     }
 
     public String translate(String primaryText, SecondaryDictionary dictionary) {
-        String key = keyOf(primaryText);
-        return key == null ? null : dictionary.get(key);
+        String value = normalize(primaryText);
+        String key = keys.get(value);
+        if (key == null) {
+            return null;
+        }
+        String translated = dictionary.get(key);
+        if (translated != null && !translated.isEmpty()) {
+            return translated;
+        }
+        for (String alternative : alternatives.get(value)) {
+            translated = dictionary.get(alternative);
+            if (translated != null && !translated.isEmpty()) {
+                return translated;
+            }
+        }
+        return null;
     }
 
     public int ambiguous() {
