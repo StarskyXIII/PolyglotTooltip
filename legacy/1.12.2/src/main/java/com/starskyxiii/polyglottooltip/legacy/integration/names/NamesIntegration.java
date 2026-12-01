@@ -3,11 +3,19 @@ package com.starskyxiii.polyglottooltip.legacy.integration.names;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.function.Function;
+import java.util.function.Predicate;
 
 import com.starskyxiii.polyglottooltip.legacy.integration.Integration;
 import com.starskyxiii.polyglottooltip.legacy.integration.IntegrationGuard;
+import com.starskyxiii.polyglottooltip.legacy.minecraft.ConsistencyCheck;
+import com.starskyxiii.polyglottooltip.legacy.minecraft.ResolvedName;
+import com.starskyxiii.polyglottooltip.legacy.minecraft.SecondaryDictionary;
 import com.starskyxiii.polyglottooltip.legacy.minecraft.SpecialItemNameResolver;
 import com.starskyxiii.polyglottooltip.legacy.minecraft.SpecialItemNameResolvers;
+
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
 
 public final class NamesIntegration implements Integration {
     public static final String FORESTRY_ID = "names-forestry";
@@ -19,6 +27,15 @@ public final class NamesIntegration implements Integration {
     public static final String EXTRACELLS_ID = "names-extracells";
     public static final String EXTRACELLS_MODID = "extracells";
     public static final String POTION_ID = "names-potion";
+    public static final String BANNER_ID = "names-banner";
+    public static final String UB_ID = "names-undergroundbiomes";
+    public static final String UB_MODID = "undergroundbiomes";
+    public static final String AA_ID = "names-actuallyadditions";
+    public static final String AA_MODID = "actuallyadditions";
+    public static final String EXTRAUTILS2_ID = "names-extrautils2";
+    public static final String EXTRAUTILS2_MODID = "extrautils2";
+    public static final String ENDERIO_ID = "names-enderio";
+    public static final String ENDERIO_MODID = "enderio";
     public static final String TCONSTRUCT_ID = "names-tconstruct";
     public static final String TCONSTRUCT_MODID = "tconstruct";
     public static final String AE2_ID = "names-ae2";
@@ -121,6 +138,92 @@ public final class NamesIntegration implements Integration {
 
     public static NamesIntegration potion(IntegrationGuard guard) {
         return new NamesIntegration(POTION_ID, null, new PotionNameResolver(guard));
+    }
+
+    public static NamesIntegration banner(IntegrationGuard guard) {
+        return new NamesIntegration(BANNER_ID, null, new BannerNameResolver(guard));
+    }
+
+    public static NamesIntegration undergroundBiomes(IntegrationGuard guard) {
+        return reflective(UB_ID, UB_MODID, guard, UndergroundBiomesNameResolver::new);
+    }
+
+    public static NamesIntegration actuallyAdditions(IntegrationGuard guard) {
+        return reflective(AA_ID, AA_MODID, guard, ActuallyAdditionsNameResolver::new);
+    }
+
+    public static NamesIntegration extraUtils2(IntegrationGuard guard) {
+        return reflective(EXTRAUTILS2_ID, EXTRAUTILS2_MODID, guard, ExtraUtils2NameResolver::new);
+    }
+
+    public static NamesIntegration enderIo(IntegrationGuard guard) {
+        return reflective(ENDERIO_ID, ENDERIO_MODID, guard, EnderIoUpgradeNameResolver::new);
+    }
+
+    private interface Factory {
+        CheckedResolver create(IntegrationGuard guard) throws ReflectiveOperationException;
+    }
+
+    private static NamesIntegration reflective(String id, String modid, IntegrationGuard guard, Factory factory) {
+        try {
+            return new NamesIntegration(id, modid, factory.create(guard));
+        } catch (ReflectiveOperationException error) {
+            throw new IllegalStateException("Cannot bind " + modid + " item API", error);
+        }
+    }
+
+    static abstract class CheckedResolver implements SpecialItemNameResolver {
+        private final IntegrationGuard guard;
+        private final Predicate<Item> matches;
+
+        CheckedResolver(IntegrationGuard guard, Predicate<Item> matches) {
+            this.guard = guard;
+            this.matches = matches;
+        }
+
+        @Override
+        public boolean accepts(ItemStack stack) {
+            return guard.active() && matches.test(stack.func_77973_b()) && !stack.func_82837_s();
+        }
+
+        @Override
+        public final String resolve(ItemStack stack, ConsistencyCheck.Result result, String language,
+                                    SecondaryDictionary dict) {
+            ResolvedName resolved = resolveName(stack, result, language, dict);
+            return resolved == null ? null : resolved.name();
+        }
+
+        @Override
+        public final ResolvedName resolveName(ItemStack stack, ConsistencyCheck.Result result, String language,
+                                              SecondaryDictionary dict) {
+            if (!accepts(stack)) {
+                return null;
+            }
+            try {
+                return name(stack, result.primary(), NameParts.PRIMARY, dict);
+            } catch (ReflectiveOperationException | RuntimeException | LinkageError error) {
+                IllegalStateException failure = new IllegalStateException("Cannot resolve " + guard.id(), error);
+                // Count the failure and let the dispatcher log its first occurrence.
+                guard.run(() -> { throw failure; });
+                throw failure;
+            }
+        }
+
+        abstract ResolvedName name(ItemStack stack, String shown, Function<String, String> primary,
+                                   SecondaryDictionary dict) throws ReflectiveOperationException;
+
+        static ResolvedName translation(String key, SecondaryDictionary dict) {
+            String value = dict.get(key);
+            if (value == null) {
+                return null;
+            }
+            value = NameParts.normalize(value);
+            return dict.hasOwnKey(key) ? ResolvedName.of(value) : ResolvedName.of(value, Collections.singletonList(value));
+        }
+
+        static ResolvedName checkedKey(String shown, String expected, String key, SecondaryDictionary dict) {
+            return NameParts.checked(shown, expected, () -> dict.get(key)) == null ? null : translation(key, dict);
+        }
     }
 
     List<SpecialItemNameResolver> resolvers() {

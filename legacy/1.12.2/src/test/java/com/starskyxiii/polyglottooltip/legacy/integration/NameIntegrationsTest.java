@@ -15,10 +15,11 @@ public class NameIntegrationsTest {
     private static final List<String> IDS = Arrays.asList(
             "names-potion", "names-forestry", "names-ic2", "names-microblock", "names-extracells",
             "names-tconstruct", "names-ae2", "names-thermaldynamics", "names-chiselsandbits", "names-guideapi", "names-reliquary",
-            "names-libvulpes", "names-deepmobevolution");
+            "names-libvulpes", "names-deepmobevolution", "names-banner", "names-undergroundbiomes",
+            "names-actuallyadditions", "names-extrautils2", "names-enderio");
 
     private static final List<String> REFLECTIVE = Arrays.asList("microblockcbe", "tconstruct", "appliedenergistics2",
-            "thermaldynamics", "chiselsandbits");
+            "thermaldynamics", "chiselsandbits", "undergroundbiomes", "actuallyadditions", "extrautils2", "enderio");
 
     private final List<String> warnings = new ArrayList<>();
 
@@ -44,7 +45,8 @@ public class NameIntegrationsTest {
         List<String> expected = Arrays.asList("names-potion=null", "names-forestry=forestry", "names-ic2=ic2",
                 "names-microblock=microblockcbe", "names-extracells=extracells", "names-tconstruct=tconstruct",
                 "names-ae2=appliedenergistics2", "names-chiselsandbits=chiselsandbits", "names-guideapi=guideapi",
-                "names-thermaldynamics=thermaldynamics",
+                "names-thermaldynamics=thermaldynamics", "names-banner=null", "names-undergroundbiomes=undergroundbiomes",
+                "names-actuallyadditions=actuallyadditions", "names-extrautils2=extrautils2", "names-enderio=enderio",
                 "names-reliquary=xreliquary", "names-libvulpes=libvulpes", "names-deepmobevolution=deepmoblearning");
         for (String entry : expected) {
             assertTrue(entry, modids.contains(entry));
@@ -56,9 +58,9 @@ public class NameIntegrationsTest {
     }
 
     @Test
-    public void onlyThePotionResolverStartsWithoutItsMod() {
+    public void onlyVanillaNameIntegrationsStartWithoutMods() {
         Integrations integrations = start(modid -> false, id -> true);
-        assertEquals(Collections.singletonList("names-potion"), integrations.active());
+        assertEquals(Arrays.asList("names-potion", "names-banner"), integrations.active());
         assertTrue(integrations.disabled().isEmpty());
         assertTrue(warnings.isEmpty());
     }
@@ -66,7 +68,7 @@ public class NameIntegrationsTest {
     @Test
     public void startsTheModResolversWithoutTheirModClassesOnTheClasspath() {
         Integrations integrations = start(modid -> !REFLECTIVE.contains(modid), id -> true);
-        assertEquals(Arrays.asList("names-potion", "names-forestry", "names-ic2", "names-extracells", "names-guideapi",
+        assertEquals(Arrays.asList("names-potion", "names-banner", "names-forestry", "names-ic2", "names-extracells", "names-guideapi",
                 "names-reliquary", "names-libvulpes", "names-deepmobevolution"), integrations.active());
         assertTrue(warnings.isEmpty());
     }
@@ -74,7 +76,7 @@ public class NameIntegrationsTest {
     @Test
     public void microblockWithoutForgeMultipartClassesIsSkippedWithOneWarning() {
         Integrations integrations = start(modid -> modid.equals("microblockcbe"), id -> !id.equals("names-potion"));
-        assertTrue(integrations.active().isEmpty());
+        assertEquals(Collections.singletonList("names-banner"), integrations.active());
         assertEquals(1, warnings.size());
         assertEquals(Arrays.asList("names-potion (turned off in the config)"),
                 integrations.disabled().subList(0, 1));
@@ -85,7 +87,7 @@ public class NameIntegrationsTest {
     public void tinkersAndChiselsAndBitsWithoutTheirClassesAreSkippedWithOneWarningEach() {
         Integrations integrations = start(modid -> modid.equals("tconstruct") || modid.equals("chiselsandbits"),
                 id -> !id.equals("names-potion"));
-        assertTrue(integrations.active().isEmpty());
+        assertEquals(Collections.singletonList("names-banner"), integrations.active());
         assertEquals(2, warnings.size());
         assertTrue(integrations.disabled().get(1).startsWith("names-tconstruct (could not be constructed"));
         assertTrue(integrations.disabled().get(2).startsWith("names-chiselsandbits (could not be constructed"));
@@ -94,7 +96,7 @@ public class NameIntegrationsTest {
     @Test
     public void turningOneOffLeavesTheOthersRunning() {
         Integrations integrations = start(modid -> !REFLECTIVE.contains(modid), id -> !id.equals("names-ic2"));
-        assertEquals(Arrays.asList("names-potion", "names-forestry", "names-extracells", "names-guideapi",
+        assertEquals(Arrays.asList("names-potion", "names-banner", "names-forestry", "names-extracells", "names-guideapi",
                 "names-reliquary", "names-libvulpes", "names-deepmobevolution"), integrations.active());
         assertEquals(Collections.singletonList("names-ic2 (turned off in the config)"), integrations.disabled());
     }
