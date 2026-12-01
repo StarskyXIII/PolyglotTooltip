@@ -1,5 +1,7 @@
 package com.starskyxiii.polyglottooltip.legacy.integration.hwyla;
 
+import java.util.function.Consumer;
+
 import com.starskyxiii.polyglottooltip.legacy.integration.Integration;
 import com.starskyxiii.polyglottooltip.legacy.integration.IntegrationGuard;
 
@@ -12,9 +14,15 @@ public final class HwylaIntegration implements Integration {
     static volatile IntegrationGuard active;
 
     private final IntegrationGuard guard;
+    private final Consumer<Object> register;
 
     public HwylaIntegration(IntegrationGuard guard) {
+        this(guard, listener -> MinecraftForge.EVENT_BUS.register(listener));
+    }
+
+    HwylaIntegration(IntegrationGuard guard, Consumer<Object> register) {
         this.guard = guard;
+        this.register = register;
     }
 
     @Override
@@ -29,12 +37,17 @@ public final class HwylaIntegration implements Integration {
 
     @Override
     public void start() {
-        try {
-            Class.forName("mcp.mobius.waila.api.event.WailaTooltipEvent", false, getClass().getClassLoader());
-        } catch (ClassNotFoundException absent) {
-            return;
+        synchronized (HwylaIntegration.class) {
+            // The bus owns the listener once the first guard is published.
+            if (active == null) {
+                try {
+                    Class.forName("mcp.mobius.waila.api.event.WailaTooltipEvent", false, getClass().getClassLoader());
+                } catch (ClassNotFoundException absent) {
+                    return;
+                }
+                register.accept(new HwylaHud());
+            }
+            active = guard;
         }
-        MinecraftForge.EVENT_BUS.register(new HwylaHud());
-        active = guard;
     }
 }
