@@ -25,9 +25,13 @@ public final class TinkersNameResolver implements SpecialItemNameResolver {
     private volatile boolean broken;
 
     public TinkersNameResolver(IntegrationGuard guard) throws ReflectiveOperationException {
+        this(guard, TinkersNameResolver.class.getClassLoader());
+    }
+
+    TinkersNameResolver(IntegrationGuard guard, ClassLoader loader) throws ReflectiveOperationException {
         this.guard = guard;
         this.warn = LogManager.getLogger(PolyglotTooltipMod.MOD_ID)::warn;
-        this.access = new TinkersAccess(getClass().getClassLoader());
+        this.access = new TinkersAccess(loader);
     }
 
     @Override
@@ -50,7 +54,8 @@ public final class TinkersNameResolver implements SpecialItemNameResolver {
             return null;
         }
         Item item = stack.func_77973_b();
-        boolean isPart = access.isPart(item);
+        boolean isBolt = access.isBoltCore(item);
+        boolean isPart = !isBolt && access.isPart(item);
         List<String> materials;
         try {
             if (access.isPattern(item)) {
@@ -59,7 +64,11 @@ public final class TinkersNameResolver implements SpecialItemNameResolver {
                 return guard.call(() -> ResolvedName.of(pattern(item.func_77657_g(stack), partKey, result.primary(),
                         NameParts.PRIMARY, dictionary::get)), null);
             }
-            materials = isPart ? Collections.singletonList(access.partMaterial(stack)) : access.toolMaterials(stack);
+            if (isBolt) {
+                materials = access.boltMaterials(stack);
+            } else {
+                materials = isPart ? Collections.singletonList(access.partMaterial(stack)) : access.toolMaterials(stack);
+            }
         } catch (Throwable error) {
             broken = true;
             warn.accept("Disabled the Tinkers' Construct name resolver because a Tinkers call failed;"

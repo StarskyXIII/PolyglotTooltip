@@ -1,7 +1,11 @@
 package com.starskyxiii.polyglottooltip.legacy.integration.mekanism;
 
+import org.apache.logging.log4j.LogManager;
+
+import com.starskyxiii.polyglottooltip.legacy.PolyglotTooltipMod;
 import com.starskyxiii.polyglottooltip.legacy.integration.Integration;
 import com.starskyxiii.polyglottooltip.legacy.integration.IntegrationGuard;
+import com.starskyxiii.polyglottooltip.legacy.minecraft.SpecialItemNameResolvers;
 
 public final class MekanismIntegration implements Integration {
     public static final String ID = "mekanism";
@@ -28,5 +32,10 @@ public final class MekanismIntegration implements Integration {
     @Override
     public void start() {
         active = guard;
+        try {
+            SpecialItemNameResolvers.register(new MekanismNameResolver(guard, getClass().getClassLoader()));
+        } catch (ReflectiveOperationException | LinkageError error) {
+            LogManager.getLogger(PolyglotTooltipMod.MOD_ID).warn("Skipped Mekanism item names: API unavailable", error);
+        }
     }
 }

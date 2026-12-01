@@ -14,6 +14,7 @@ import net.minecraft.nbt.NBTTagList;
 
 final class TinkersAccess {
     private final Class<?> part;
+    private final Class<?> boltCore;
     private final Class<?> tool;
     private final Class<?> armor;
     private final Class<?> pattern;
@@ -28,13 +29,8 @@ final class TinkersAccess {
     TinkersAccess(ClassLoader loader) throws ReflectiveOperationException {
         part = loader.loadClass("slimeknights.tconstruct.library.tools.IToolPart");
         pattern = loader.loadClass("slimeknights.tconstruct.library.tools.Pattern");
-        Class<?> armorCore;
-        try {
-            armorCore = loader.loadClass("c4.conarm.lib.armor.ArmorCore");
-        } catch (ClassNotFoundException absent) {
-            armorCore = null;
-        }
-        armor = armorCore;
+        boltCore = optionalClass(loader, "slimeknights.tconstruct.tools.ranged.item.BoltCore");
+        armor = optionalClass(loader, "c4.conarm.lib.armor.ArmorCore");
         tool = loader.loadClass("slimeknights.tconstruct.library.tools.ToolCore");
         Class<?> material = loader.loadClass("slimeknights.tconstruct.library.materials.Material");
         Class<?> util = loader.loadClass("slimeknights.tconstruct.library.utils.TinkerUtil");
@@ -53,6 +49,14 @@ final class TinkersAccess {
         repairParts = repairPartsOf(tool);
     }
 
+    private static Class<?> optionalClass(ClassLoader loader, String name) {
+        try {
+            return loader.loadClass(name);
+        } catch (ClassNotFoundException absent) {
+            return null;
+        }
+    }
+
     private static MethodHandle repairPartsOf(Class<?> type) throws ReflectiveOperationException {
         return MethodHandles.publicLookup().findVirtual(type, "getRepairParts", MethodType.methodType(int[].class))
                 .asType(MethodType.methodType(int[].class, Object.class));
@@ -60,6 +64,10 @@ final class TinkersAccess {
 
     boolean isPart(Item item) {
         return part.isInstance(item);
+    }
+
+    boolean isBoltCore(Item item) {
+        return boltCore != null && boltCore.isInstance(item);
     }
 
     boolean isTool(Item item) {
@@ -78,8 +86,24 @@ final class TinkersAccess {
         return (String) identifier.invokeExact(materialOf.invokeExact(stack));
     }
 
+    private List<?> materials(ItemStack stack) throws Throwable {
+        return (List<?>) materialsOf.invokeExact((NBTTagList) baseMaterials.invokeExact(stack));
+    }
+
+    List<String> boltMaterials(ItemStack stack) throws Throwable {
+        List<?> all = materials(stack);
+        List<String> ids = new ArrayList<>(2);
+        for (int slot = 0; slot < Math.min(2, all.size()); slot++) {
+            String id = (String) identifier.invokeExact((Object) all.get(slot));
+            if (!"unknown".equals(id)) {
+                ids.add(id);
+            }
+        }
+        return ids;
+    }
+
     List<String> toolMaterials(ItemStack stack) throws Throwable {
-        List<?> all = (List<?>) materialsOf.invokeExact((NBTTagList) baseMaterials.invokeExact(stack));
+        List<?> all = materials(stack);
         Set<String> ids = new LinkedHashSet<>();
         Item item = stack.func_77973_b();
         MethodHandle indices = tool.isInstance(item) ? repairParts : armorRepairParts;
