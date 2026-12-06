@@ -153,6 +153,25 @@ def verify(bundle, targets, commit):
     return metadata
 
 
+def select_targets(records, scope, targets):
+    if targets:
+        names = [name.strip() for name in targets.split(",")]
+        if "" in names:
+            raise ValueError("Empty target name.")
+        if len(names) != len(set(names)):
+            raise ValueError("Duplicate target name.")
+        by_name = {record["target"]: record for record in records}
+        for name in names:
+            if name not in by_name:
+                raise ValueError(f"Unknown target: {name}")
+        return [by_name[name] for name in names]
+    if scope == "legacy":
+        return [record for record in records if record["target"] == LEGACY]
+    if scope == "modern":
+        return [record for record in records if record["target"] != LEGACY]
+    return records
+
+
 def main():
     parser = argparse.ArgumentParser()
     commands = parser.add_subparsers(dest="command", required=True)
@@ -162,6 +181,7 @@ def main():
     verifying = commands.add_parser("verify")
     verifying.add_argument("bundle", type=Path)
     verifying.add_argument("--scope", choices=("all", "modern", "legacy"), default="all")
+    verifying.add_argument("--targets", default="", help="Comma-separated target names overriding --scope")
     args = parser.parse_args()
     try:
         commit = os.environ["GITHUB_SHA"]
@@ -172,12 +192,8 @@ def main():
             stage(args.artifacts, args.bundle, targets, commit)
         else:
             verified = verify(args.bundle, targets, commit)
+            records = select_targets(verified["targets"], args.scope, args.targets)
             if output := os.environ.get("GITHUB_OUTPUT"):
-                records = verified["targets"]
-                if args.scope == "legacy":
-                    records = [record for record in records if record["target"] == LEGACY]
-                elif args.scope == "modern":
-                    records = [record for record in records if record["target"] != LEGACY]
                 with open(output, "a", encoding="utf-8") as stream:
                     stream.write(f"version={verified['version']}\ntargets={json.dumps(records, separators=(',', ':'))}\n")
     except (BadZipFile, KeyError, OSError, TypeError, ValueError) as error:

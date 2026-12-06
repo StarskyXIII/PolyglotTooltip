@@ -63,6 +63,32 @@ versionRange = "[{minecraft}]"
     def verify(self):
         return release.verify(self.bundle, self.targets, self.commit)
 
+    def verify_named_targets(self, names):
+        args = ["curseforge_release.py", "verify", str(self.bundle), "--scope", "legacy", "--targets", names]
+        with patch("sys.argv", args), patch.object(release, "release_targets", return_value=self.targets), \
+                patch.dict("os.environ", GITHUB_SHA=self.commit, GITHUB_OUTPUT=str(self.root / "output")):
+            return release.main()
+
+    def test_explicit_target_overrides_scope(self):
+        self.stage()
+        self.assertEqual(self.verify_named_targets("26.1.2-neoforge"), 0)
+        output = dict(line.split("=", 1) for line in (self.root / "output").read_text().splitlines())
+        self.assertEqual([row["target"] for row in json.loads(output["targets"])], ["26.1.2-neoforge"])
+
+    def test_reject_invalid_explicit_targets(self):
+        self.stage()
+        for names in ("unknown", "26.1.2-neoforge, 26.1.2-neoforge", "26.1.2-neoforge,", " "):
+            with self.subTest(names=names):
+                self.assertEqual(self.verify_named_targets(names), 1)
+                self.assertFalse((self.root / "output").exists())
+
+    def test_explicit_target_still_checks_unselected_jar(self):
+        self.stage()
+        with (self.bundle / self.legacy_jar.name).open("ab") as archive:
+            archive.write(b"changed")
+        self.assertEqual(self.verify_named_targets("26.1.2-neoforge"), 1)
+        self.assertFalse((self.root / "output").exists())
+
     def test_stage_and_verify(self):
         self.stage()
         targets = self.verify()["targets"]

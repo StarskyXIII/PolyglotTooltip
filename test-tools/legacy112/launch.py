@@ -123,7 +123,7 @@ def prepare_fixture(args, root, fixture, profile):
         if probe.connect_ex(('127.0.0.1', args.port)) == 0:
             raise RuntimeError('Fixture bridge port is occupied')
     ownership.write_text('legacy112\n', encoding='utf-8', newline='\n')
-    product = args.product or root / 'legacy/1.12.2/build/libs/polyglottooltip-1.12.2-forge-2.2.jar'
+    product = args.product or root / 'legacy/1.12.2/build/libs/polyglottooltip-1.12.2-forge-2.2.1.jar'
     if args.product and args.baseline:
         raise ValueError('A product override cannot be used in the product-free baseline')
     bridge_classifier = 'passive-production' if args.bridge_mode == 'passive' else 'production'

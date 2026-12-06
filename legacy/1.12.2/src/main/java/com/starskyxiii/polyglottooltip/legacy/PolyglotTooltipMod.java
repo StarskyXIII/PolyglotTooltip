@@ -14,7 +14,7 @@ import net.minecraftforge.fml.common.event.FMLPreInitializationEvent;
 @Mod(
         modid = PolyglotTooltipMod.MOD_ID,
         name = "Polyglot Tooltip",
-        version = "2.2",
+        version = "2.2.1",
         dependencies = "required-after:mixinbooter",
         acceptedMinecraftVersions = "[1.12.2]",
         clientSideOnly = true,

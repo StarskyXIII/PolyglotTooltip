@@ -3,7 +3,7 @@
     "modid": "polyglottooltip",
     "name": "Polyglot Tooltip",
     "description": "Additional languages for item names and compatible searches.",
-    "version": "2.2",
+    "version": "2.2.1",
     "mcversion": "1.12.2",
     "authorList": ["StarskyXIII"],
     "url": "https://github.com/StarskyXIII/Splitted-Language"

@@ -1,5 +1,5 @@
 name: Publish to CurseForge
-run-name: CurseForge ${{ inputs.target_scope }} from Build ${{ inputs.build_run_id }}
+run-name: CurseForge ${{ inputs.targets || inputs.target_scope }} from Build ${{ inputs.build_run_id }}
 
 on:
   workflow_dispatch:
@@ -27,6 +27,11 @@ on:
         required: true
         default: all
         options: [all, modern, legacy]
+      targets:
+        description: Optional comma-separated target names, e.g. 26.1.2-neoforge; overrides target_scope when non-empty
+        type: string
+        required: false
+        default: ''
 
 permissions:
   actions: read
@@ -81,7 +86,8 @@ jobs:
         id: verify
         env:
           SCOPE: ${{ inputs.target_scope }}
-        run: python3 .github/scripts/curseforge_release.py verify release --scope "$SCOPE"
+          TARGETS: ${{ inputs.targets }}
+        run: python3 .github/scripts/curseforge_release.py verify release --scope "$SCOPE" --targets "$TARGETS"
 
   publish:
     needs: prepare
