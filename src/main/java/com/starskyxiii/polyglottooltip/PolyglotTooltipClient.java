@@ -3,7 +3,6 @@ package com.starskyxiii.polyglottooltip;
 
 import com.starskyxiii.polyglottooltip.integration.arsnouveau.ArsNouveauNameHelper;
 import com.starskyxiii.polyglottooltip.integration.industrialforegoing.IndustrialForegoingNameHelper;
-import com.starskyxiii.polyglottooltip.core.ReloadImpact;
 //? if >1.16.5 {
 import com.starskyxiii.polyglottooltip.integration.jei.OptionalEmiSearchRefresh;
 //?}
@@ -125,14 +124,10 @@ public class PolyglotTooltipClient {
         }
     }
 
-    private static ConfigSnapshot previous;
+    private static final ConfigSnapshot.Tracker CONFIG_CHANGES = new ConfigSnapshot.Tracker();
 
     private static void refreshLanguageState() {
-        ConfigSnapshot next = new ConfigSnapshot();
-        Minecraft.getInstance().execute(() -> {
-            ReloadImpact impact = previous == null ? ReloadImpact.FULL_LANGUAGE_RELOAD : previous.diff(next);
-            previous = next;
-            MinecraftLanguageAdapter.getInstance().configChanged(impact);
-        });
+        CONFIG_CHANGES.refresh(Minecraft.getInstance(),
+                impact -> MinecraftLanguageAdapter.getInstance().configChanged(impact));
     }
 }

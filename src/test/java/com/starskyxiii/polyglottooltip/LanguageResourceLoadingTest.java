@@ -1,7 +1,10 @@
 package com.starskyxiii.polyglottooltip.minecraft;
 //~ minecraft_identifier minecraft_116_packages minecraft_116_compound_names minecraft_116_language_map minecraft_116_pack_resource
 
+import com.starskyxiii.polyglottooltip.Config;
 import com.starskyxiii.polyglottooltip.LanguageCache;
+import com.starskyxiii.polyglottooltip.TestConfigSupport;
+import com.starskyxiii.polyglottooltip.search.ChineseScriptSearchMatcher;
 import net.minecraft.client.resources.language.ClientLanguage;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.PackResources;
@@ -23,11 +26,33 @@ import java.util.function.Predicate;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
 class LanguageResourceLoadingTest {
     private static final String NAMESPACE = "fixture";
 
-    //? if <26 {
+    @Test
+    void initialResourceReloadUsesTheLoadedClientSettings() {
+        MinecraftLanguageAdapter adapter = MinecraftLanguageAdapter.getInstance();
+        LanguageCache cache = LanguageCache.getInstance();
+        adapter.configureLanguages(Config.DISPLAY_LANGUAGE::get);
+        TestConfigSupport.load(false);
+        try {
+            Config.DISPLAY_LANGUAGE.set(Collections.singletonList("zh_tw"));
+            ResourceManager resources = new InMemoryResourceManager(Collections.singletonMap(
+                    languageFile("zh_tw"), Collections.singletonList(resource("{\"contract.initial\":\"Secondary\"}"))));
+            reloadAfter(adapter, resources, CompletableFuture.completedFuture(null)).join();
+            assertEquals(Collections.singletonList("Secondary"), cache.resolveComponentsForAll(
+                    ComponentFactory.translatable("contract.initial")));
+            assertFalse(ChineseScriptSearchMatcher.isEnabled());
+        } finally {
+            Config.DISPLAY_LANGUAGE.set(Collections.singletonList("en_us"));
+            TestConfigSupport.load(true);
+            adapter.configureLanguages(Collections::emptyList);
+            cache.replaceLanguages(Collections.emptyList());
+        }
+    }
+
     @Test
     void preparedReloadDoesNotOverwriteNewerLanguageConfiguration() {
         Map<ResourceLocation, List<Resource>> stacks = new LinkedHashMap<>();
@@ -61,6 +86,9 @@ class LanguageResourceLoadingTest {
     private static CompletableFuture<Void> reloadAfter(MinecraftLanguageAdapter adapter, ResourceManager resources,
                                                        CompletableFuture<Void> release) {
         return adapter.reload(
+                //? if >=26 {
+                /*new net.minecraft.server.packs.resources.PreparableReloadListener.SharedState(resources), Runnable::run,
+                *///?}
                 //? if <=1.16.5 {
                 /*new net.minecraft.resources.IFutureReloadListener.IStage() {
                 *///?} else {
@@ -70,9 +98,12 @@ class LanguageResourceLoadingTest {
                     public <T> CompletableFuture<T> wait(T prepared) {
                         return release.thenApply(ignored -> prepared);
                     }
-                }, resources, null, null, Runnable::run, Runnable::run);
+                },
+                //? if <26 {
+                resources, null, null, Runnable::run,
+                //?}
+                Runnable::run);
     }
-    //?}
 
     @Test
     void loadsPackStacksAndFallsBackAcrossTheLanguageChain() {

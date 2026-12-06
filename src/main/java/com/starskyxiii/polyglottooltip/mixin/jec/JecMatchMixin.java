@@ -32,7 +32,6 @@ public class JecMatchMixin {
     private static void refreshJeiSearchResults(CallbackInfo ci) {
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft == null) {
-            JeiSearchRefreshBridge.refreshResults();
             return;
         }
         minecraft.execute(() -> {
